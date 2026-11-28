@@ -168,6 +168,50 @@ CREATE TABLE IF NOT EXISTS test_results (
 );
 CREATE INDEX IF NOT EXISTS test_results_repo ON test_results(repo_id, finished_at);
 
+-- Live exams: timed, written in the browser, every focus loss recorded.
+CREATE TABLE IF NOT EXISTS exams (
+    id           INTEGER PRIMARY KEY,
+    slug         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    title        TEXT NOT NULL,
+    instructions TEXT NOT NULL DEFAULT '',           -- Markdown
+    files        TEXT NOT NULL DEFAULT '{}',         -- JSON {path: starter content}
+    opens_at     REAL NOT NULL,                      -- students can start from then
+    closes_at    REAL NOT NULL,                      -- nobody can start or save after this
+    minutes      INTEGER NOT NULL,                   -- time allowed once started
+    status       TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+    created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at   REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS exam_groups (
+    exam_id  INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+    group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    PRIMARY KEY (exam_id, group_id)
+);
+
+CREATE TABLE IF NOT EXISTS exam_sessions (
+    id           INTEGER PRIMARY KEY,
+    exam_id      INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    started_at   REAL NOT NULL,
+    ends_at      REAL NOT NULL,
+    submitted_at REAL,
+    files        TEXT NOT NULL DEFAULT '{}',
+    saved_at     REAL,
+    flags        INTEGER NOT NULL DEFAULT 0,
+    last_seen    REAL,
+    UNIQUE (exam_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS exam_events (
+    id         INTEGER PRIMARY KEY,
+    session_id INTEGER NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+    at         REAL NOT NULL,
+    kind       TEXT NOT NULL,     -- start | blur | hidden | fullscreen-exit | paste | offline | submit | auto-submit
+    detail     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS exam_events_session ON exam_events(session_id, at);
+
 CREATE TABLE IF NOT EXISTS audit (
     id        INTEGER PRIMARY KEY,
     at        REAL NOT NULL,
