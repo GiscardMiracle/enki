@@ -12,7 +12,7 @@ ACTIONS = {
     "group.delete": "deleted the group", "group.add": "added members to", "group.remove": "removed members from",
     "assignment.create": "drafted", "assignment.update": "updated", "assignment.publish": "published",
     "assignment.lock": "locked", "assignment.unlock": "unlocked", "assignment.archive": "archived",
-    "assignment.delete": "deleted the draft", "defense.save": "set up the defense of", "defense.schedule": "scheduled the defense of",
+    "assignment.delete": "deleted", "defense.save": "set up the defense of", "defense.schedule": "scheduled the defense of",
     "defense.publish": "published the defense results of", "defense.unpublish": "hid the defense results of",
     "exam.create": "created the exam", "exam.update": "updated the exam", "password.set": "set their password",
 }

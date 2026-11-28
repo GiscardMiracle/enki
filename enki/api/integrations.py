@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 # What the GitHub App must be allowed to do (shown on the setup guide).
 APP_PERMISSIONS = {
     "repository": {
-        "Administration": "Read and write — create repositories, manage collaborators and their access",
+        "Administration": "Read and write — create and delete repositories, manage collaborators and their access",
         "Contents": "Read and write — generate from template repositories, push exam submissions",
         "Metadata": "Read-only — mandatory",
     },

@@ -179,6 +179,11 @@ class GitHub:
         if r.status_code != 404:
             self._check(r)
 
+    def delete_team(self, team: str) -> None:
+        r = self.request("DELETE", f"/orgs/{self.org}/teams/{quote(team.lower())}")
+        if r.status_code != 404:
+            self._check(r)
+
     def add_team_repo(self, team: str, repo: str, permission: str = "maintain") -> None:
         self._ok("PUT", f"/orgs/{self.org}/teams/{team}/repos/{self.org}/{repo}", json={"permission": permission})
 
@@ -210,6 +215,12 @@ class GitHub:
                 return existing
         self._check(r)
         return r.json()
+
+    def delete_repo(self, name: str) -> None:
+        """Needs the Administration (write) repository permission; already gone counts as done."""
+        r = self.request("DELETE", f"/repos/{self.org}/{name}")
+        if r.status_code != 404:
+            self._check(r)
 
     def set_collaborator(self, repo: str, login: str, permission: str) -> Invite:
         """Gives `permission` (push / pull) to the user; updates a pending invitation if there is one."""

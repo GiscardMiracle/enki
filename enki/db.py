@@ -114,9 +114,10 @@ CREATE TABLE IF NOT EXISTS repos (
 -- Durable queue of GitHub operations, retried with backoff (see tasks.py).
 CREATE TABLE IF NOT EXISTS gh_tasks (
     id            INTEGER PRIMARY KEY,
-    kind          TEXT NOT NULL,           -- team | repo | lock | unlock | check
+    kind          TEXT NOT NULL,           -- team | repo | lock | unlock | check | delete-repo | delete-team
     assignment_id INTEGER REFERENCES assignments(id) ON DELETE CASCADE,
     repo_id       INTEGER REFERENCES repos(id) ON DELETE CASCADE,
+    target        TEXT,                    -- repository or team name, for deletions (the rows are gone by then)
     status        TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed')),
     attempts      INTEGER NOT NULL DEFAULT 0,
     run_after     REAL NOT NULL,
@@ -274,8 +275,16 @@ def init() -> None:
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        _migrate(conn)
     finally:
         conn.close()
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Columns added after the first release (CREATE TABLE IF NOT EXISTS leaves old tables as they are)."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(gh_tasks)")}
+    if "target" not in cols:
+        conn.execute("ALTER TABLE gh_tasks ADD COLUMN target TEXT")
 
 
 def rows(conn: Conn, sql: str, *args) -> list[dict]:

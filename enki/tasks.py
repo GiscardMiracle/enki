@@ -45,6 +45,14 @@ def enqueue(c: db.Conn, kind: str, assignment_id: int | None = None, repo_id: in
         )
 
 
+def enqueue_deletion(c: db.Conn, kind: str, target: str) -> None:
+    """delete-repo / delete-team: carries the GitHub name itself, since the assignment rows are deleted at once."""
+    c.execute(
+        "INSERT INTO gh_tasks (kind, target, run_after, created_at) VALUES (?, ?, ?, ?)",
+        kind, target, db.now(), db.now(),
+    )
+
+
 def _students(c: db.Conn, assignment_id: int) -> list[dict]:
     return db.rows(
         c,
@@ -124,6 +132,12 @@ def _permission(a: dict) -> str:
 def run(task: dict) -> None:
     """Executes one task against GitHub (blocking)."""
     gh = github.client()
+    if task["kind"] == "delete-repo":
+        gh.delete_repo(task["target"])
+        return
+    if task["kind"] == "delete-team":
+        gh.delete_team(task["target"])
+        return
     with db.read() as c:
         a = db.row(c, "SELECT * FROM assignments WHERE id=?", task["assignment_id"]) if task["assignment_id"] else None
         r = None

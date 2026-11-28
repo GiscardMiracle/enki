@@ -147,6 +147,9 @@ Life of an assignment:
    invitation and the clone command.
 4. **Deadline** — every student's access switches to **read-only** (pending invitations too). Moving the deadline later
    gives write access back; *Lock now* / *Unlock* do it by hand.
+5. **Archive or delete** — *Archive* hides it and keeps everything. *Delete* removes the assignment from ENKI with its
+   defense and test results; the GitHub repositories and the team are kept unless *Also delete on GitHub* is ticked
+   (the slug must then be typed), in which case the worker deletes them in the background.
 
 Students who join a promotion later, or whose GitHub username is filled in later, get their repository automatically.
 
@@ -164,7 +167,7 @@ The **Integrations** page shows the live status and this guide with the exact UR
    Homepage `https://enki.example.com`, callback URL `https://enki.example.com/api/auth/github/callback`,
    webhook inactive, installable **only on this account**.
 2. Permissions (everything else *No access*):
-   - Repository → **Administration**: read & write (create repositories, collaborators and their access)
+   - Repository → **Administration**: read & write (create and delete repositories, collaborators and their access)
    - Repository → **Contents**: read & write (template generation, exam submissions later)
    - Repository → **Metadata**: read-only
    - Organization → **Members**: read & write (assignment teams)

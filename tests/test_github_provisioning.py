@@ -187,7 +187,36 @@ def test_slug_cannot_change_after_publish(client, gh):
     aid = _assignment(client, promo)
     client.post(f"/api/assignments/{aid}/publish")
     assert client.patch(f"/api/assignments/{aid}", json={"slug": "other"}).status_code == 400
-    assert client.delete(f"/api/assignments/{aid}").status_code == 400
+
+
+def test_delete_published_keeps_github_by_default(client, gh):
+    promo, _ = _setup(client)
+    aid = _assignment(client, promo)
+    client.post(f"/api/assignments/{aid}/publish")
+    tasks.run_pending()
+    assert client.delete(f"/api/assignments/{aid}").json()["github_deleted"] == 0
+    tasks.run_pending()
+    assert client.get(f"/api/assignments/{aid}").status_code == 404
+    assert len(gh.repos) == 2 and "ai-enki-my-printf" in gh.teams
+
+
+def test_delete_with_github_removes_repos_and_team(client, gh):
+    promo, _ = _setup(client)
+    aid = _assignment(client, promo)
+    client.post(f"/api/assignments/{aid}/publish")
+    tasks.run_pending()
+    assert len(gh.repos) == 2
+    assert client.delete(f"/api/assignments/{aid}?github_too=true").json()["github_deleted"] == 2
+    tasks.run_pending()
+    assert gh.repos == {} and gh.teams == {}
+    with db.read() as c:
+        assert c.execute("SELECT COUNT(*) FROM repos").fetchone()[0] == 0
+        assert c.execute("SELECT COUNT(*) FROM gh_tasks WHERE status != 'done'").fetchone()[0] == 0
+    # The same slug can be used again.
+    aid2 = _assignment(client, promo)
+    client.post(f"/api/assignments/{aid2}/publish")
+    tasks.run_pending()
+    assert len(gh.repos) == 2
 
 
 def test_evaluator_out_of_scope_does_not_see_assignment(client, gh):

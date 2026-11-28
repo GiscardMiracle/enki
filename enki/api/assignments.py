@@ -268,14 +268,23 @@ def archive(aid: int, v: Viewer = Depends(manage)):
 
 
 @router.delete("/{aid}")
-def delete(aid: int, v: Viewer = Depends(manage)):
+def delete(aid: int, github_too: bool = False, v: Viewer = Depends(manage)):
+    """Deletes the assignment and everything attached to it in ENKI (repositories list, defense, test results).
+    With github_too, its repositories and secret team are deleted on GitHub as well, in the background."""
     with db.tx() as c:
         a = _get(c, aid, v)
-        if a["status"] != "draft":
-            raise HTTPException(400, "Only drafts can be deleted. Archive a published assignment instead.")
-        c.execute("DELETE FROM assignments WHERE id=?", aid)
-        db.audit(c, v.id, "assignment.delete", a["slug"])
-    return {"ok": True}
+        repos = db.rows(c, "SELECT name, url FROM repos WHERE assignment_id=?", aid)
+        names = [r["name"] for r in repos]  # all of them: one may exist on GitHub without its url recorded
+        created = sum(1 for r in repos if r["url"])
+        c.execute("DELETE FROM assignments WHERE id=?", aid)  # cascades; queued GitHub work for it goes too
+        if github_too:
+            for name in names:
+                tasks.enqueue_deletion(c, "delete-repo", name)
+            if a["team_slug"]:
+                tasks.enqueue_deletion(c, "delete-team", a["team_slug"])
+        db.audit(c, v.id, "assignment.delete", a["slug"],
+                 f"{created} GitHub repositories deleted" if github_too else "GitHub repositories kept")
+    return {"ok": True, "github_deleted": created if github_too else 0}
 
 
 # ---------------- students ----------------

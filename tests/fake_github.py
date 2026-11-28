@@ -32,6 +32,14 @@ class FakeGitHub:
     def remove_team_member(self, team, login):
         self.teams[team]["members"].discard(login)
 
+    def delete_team(self, team):
+        self._maybe_fail(f"delete-team {team}")
+        self.teams.pop(team.lower(), None)
+
+    def delete_repo(self, name):
+        self._maybe_fail(f"delete-repo {name}")
+        self.repos.pop(name, None)
+
     def add_team_repo(self, team, repo, permission="maintain"):
         self._maybe_fail(f"team-repo {team} {repo}")
         assert repo in self.repos, f"repo {repo} must exist before being added to a team"
