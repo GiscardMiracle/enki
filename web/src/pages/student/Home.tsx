@@ -57,7 +57,8 @@ export default function StudentHome() {
           </Alert>
         </div>
       )}
-      {!data ? <div className="empty"><Spinner /></div> : !data.assignments.length ? (
+      {/* Exams and defenses do not depend on assignments: show them even when there is none. */}
+      {!data ? <div className="empty"><Spinner /></div> : !data.assignments.length && !exams.length && !defenses.length ? (
         <div className="card"><Empty title="No assignment yet">When an assignment is given to your promotion, it appears here with its deadline and your repository.</Empty></div>
       ) : (
         <div className="stack" style={{ gap: 32 }}>
