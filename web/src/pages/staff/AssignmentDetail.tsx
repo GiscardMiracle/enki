@@ -9,6 +9,7 @@ import { useAuth } from "../../lib/auth";
 import { ago, fullDate, fullName } from "../../lib/format";
 import type { AssignmentDetail as Detail, Group, RepoState } from "../../lib/types";
 import { AssignmentEditor } from "./Assignments";
+import DefenseTab from "./DefenseTab";
 
 const STATE: Record<RepoState, [string, string]> = {
   queued: ["badge", "creating…"],
@@ -27,14 +28,19 @@ export default function AssignmentDetail() {
   const [a, setA] = useState<Detail | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"repos" | "instructions">("repos");
+  const [tab, setTab] = useState<"repos" | "instructions" | "defense">("repos");
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<null | "publish" | "lock" | "unlock" | "archive" | "delete">(null);
   const [q, setQ] = useState("");
+  const [tests, setTests] = useState<Record<string, { status: string; score: string | null; finished_at: number }>>({});
   const manage = can("assignments.manage");
 
   const load = useCallback(() => api.get<Detail>(`/api/assignments/${id}`).then(setA, (e) => setError(errorText(e))), [id]);
-  useEffect(() => { load(); api.get<{ groups: Group[] }>("/api/groups").then((g) => setGroups(g.groups), () => undefined); }, [load]);
+  useEffect(() => {
+    load();
+    api.get<{ groups: Group[] }>("/api/groups").then((g) => setGroups(g.groups), () => undefined);
+    api.get<typeof tests>(`/api/assignments/${id}/results`).then(setTests, () => undefined);
+  }, [load, id]);
   // Follow provisioning live while GitHub work is queued.
   useEffect(() => {
     if (!a?.pending_tasks) return;
@@ -96,6 +102,7 @@ export default function AssignmentDetail() {
           <div className="toolbar">
             <div className="seg">
               <button aria-pressed={tab === "repos"} onClick={() => setTab("repos")}>Repositories · {a.repos.length}</button>
+              <button aria-pressed={tab === "defense"} onClick={() => setTab("defense")}>Defense</button>
               <button aria-pressed={tab === "instructions"} onClick={() => setTab("instructions")}>Instructions</button>
             </div>
             {tab === "repos" && a.repos.length > 0 && (
@@ -103,7 +110,7 @@ export default function AssignmentDetail() {
                 <input className="input" placeholder="Filter…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             )}
           </div>
-          {tab === "instructions" ? (
+          {tab === "defense" ? <DefenseTab aid={a.id} /> : tab === "instructions" ? (
             <div className="card-pad">{a.description ? <Markdown source={a.description} /> : <Empty title="No instructions written" />}</div>
           ) : a.status === "draft" ? (
             <Empty title="Not published yet">Publishing creates the secret team <code>{a.team_slug ?? `…-${a.slug}`}</code> and invites every student of {a.groups.map((g) => names[g]).join(", ")} to their own repository.</Empty>
@@ -114,7 +121,7 @@ export default function AssignmentDetail() {
           ) : (
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>Student</th><th>Repository</th><th>State</th><th className="shrink" /></tr></thead>
+                <thead><tr><th>Student</th><th>Repository</th><th>State</th><th>Last tests</th><th className="shrink" /></tr></thead>
                 <tbody>
                   {repos.map((r) => (
                     <tr key={r.id}>
@@ -125,6 +132,7 @@ export default function AssignmentDetail() {
                         <span className={STATE[r.state][0]}>{r.state === "queued" && <span className="spinner" style={{ width: 10, height: 10 }} />}{STATE[r.state][1]}</span>
                         {r.error && <div className="small" style={{ color: "var(--ko)", marginTop: 4, maxWidth: 360 }}>{r.error}</div>}
                       </td>
+                      <td className="nowrap">{tests[r.id] ? <span className={`badge ${tests[r.id].status === "success" ? "badge-ok" : "badge-warn"}`} title={`Agora · ${ago(tests[r.id].finished_at)}`}>{tests[r.id].score ?? tests[r.id].status}</span> : <span className="mute small">—</span>}</td>
                       <td className="shrink">{manage && r.state === "error" && <button className="btn btn-sm" onClick={() => act(`repos/${r.id}/retry`, "Retry queued")}><Icon name="refresh" /> Retry</button>}</td>
                     </tr>
                   ))}

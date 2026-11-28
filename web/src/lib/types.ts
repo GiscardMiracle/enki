@@ -113,3 +113,61 @@ export interface StudentAssignment {
   locked_at: number | null;
   repo: { name: string; url: string | null; state: RepoState; invitation_url?: string } | null;
 }
+
+export interface Criterion { key: string; label: string; max: number }
+
+export interface DefenseSlot {
+  id: number;
+  user_id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  github_login: string | null;
+  starts_at: number;
+  minutes: number;
+  evaluator_id: number | null;
+  evaluator_first: string | null;
+  evaluator_last: string | null;
+  status: "scheduled" | "graded" | "absent";
+  grades: Record<string, number>;
+  feedback: string;
+  private_note: string;
+  total?: number;
+  max?: number;
+}
+
+export interface DefensePayload {
+  defense: { location: string; rubric: Criterion[]; published_at: number | null } | null;
+  slots: DefenseSlot[];
+  staff: { id: number; first_name: string; last_name: string }[];
+  unscheduled: number;
+}
+
+export interface MyDefense {
+  slug: string;
+  title: string;
+  starts_at: number;
+  minutes: number;
+  location: string;
+  status: string;
+  published_at: number | null;
+  result: null | {
+    status: "graded" | "absent" | "scheduled";
+    total: number;
+    max: number;
+    feedback: string;
+    criteria: { label: string; max: number; points: number | null }[];
+  };
+}
+
+export interface TestResult {
+  id: number;
+  job: string;
+  status: "success" | "failed" | "timeout" | "error" | "cancelled";
+  score: string | null;
+  failed: [string, string][];
+  style: { major: number; minor: number; info: number } | null;
+  commit_sha: string | null;
+  has_log: boolean;
+  finished_at: number;
+}
