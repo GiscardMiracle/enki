@@ -99,15 +99,27 @@ Lost the owner password: `cd /opt/enki && sudo -u enki .venv/bin/python -m enki.
 
 ## Deployment (same VPS as Agora)
 
+The frontend is built on your machine and shipped with the release, so the server needs no Node; `uv` brings its own
+Python 3.12 whatever the system Python is.
+
 ```bash
-git clone <this repo> enki && cd enki
-sudo bash deploy/install.sh        # 1st run creates /opt/enki/.env, then stops
-sudo nano /opt/enki/.env           # owner email/name, SMTP…
-sudo bash deploy/install.sh        # builds, installs the systemd unit, starts ENKI
+# on your machine: build, then send what is committed + web/dist to ~/enki-release on the server
+ENKI_DEPLOY_HOST=user@server ENKI_DEPLOY_SSH_KEY=~/.ssh/key.pem bash deploy/push.sh
+
+# on the server
+cd ~/enki-release && sudo bash deploy/install.sh   # 1st run: creates /opt/enki/.env and stops
+sudo nano /opt/enki/.env                            # ENKI_BASE_URL, ENKI_OWNER_*, ENKI_GITHUB_*, SMTP…
+sudo bash deploy/install.sh                         # installs the systemd unit and starts ENKI on 127.0.0.1:8090
 ```
 
-Add `deploy/Caddyfile` to `/etc/caddy/Caddyfile` (next to your other sites) and reload Caddy.
-Point the DNS record of your ENKI domain to the VPS. Configuration reference: [`.env.example`](.env.example).
+Then add the block of [`deploy/Caddyfile`](deploy/Caddyfile) (with your domain) to `/etc/caddy/Caddyfile`, reload Caddy,
+and point the DNS record of your ENKI domain to the server. Caddy fetches the HTTPS certificate by itself.
+
+GitHub App key: `sudo install -o enki -g enki -m 600 <key>.pem /opt/enki/data/github-app.pem`.
+Agora on the same server reaches ENKI locally: `AGORA_ENKI_URL=http://127.0.0.1:8090`, with
+`AGORA_ENKI_SECRET` equal to `ENKI_AGORA_SECRET` (generated in `/opt/enki/.env` at the first install).
+
+Updating: run `deploy/push.sh` again, then `sudo bash deploy/install.sh` on the server (data and `.env` are kept).
 
 ## Design
 
