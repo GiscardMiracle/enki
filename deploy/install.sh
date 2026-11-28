@@ -34,7 +34,12 @@ cp "$DIR/deploy/enki.service" /etc/systemd/system/enki.service
 systemctl daemon-reload
 systemctl enable enki >/dev/null
 systemctl restart enki
-sleep 2
-systemctl is-active --quiet enki && curl -fsS http://127.0.0.1:8090/api/health >/dev/null \
-  && echo ">> ENKI is running on 127.0.0.1:8090" \
-  || { echo ">> ENKI did not start:"; journalctl -u enki -n 30 --no-pager; exit 1; }
+# Startup takes a few seconds (database, background workers): wait up to 30 s.
+for _ in $(seq 30); do
+    if curl -fsS http://127.0.0.1:8090/api/health >/dev/null 2>&1; then
+        echo ">> ENKI is running on 127.0.0.1:8090"
+        exit 0
+    fi
+    sleep 1
+done
+echo ">> ENKI did not answer within 30 s:"; journalctl -u enki -n 30 --no-pager; exit 1
