@@ -1,0 +1,117 @@
+/* ENKI design tokens.
+   Ancient tech: hammered gold on lapis night (dark), lapis ink on clay tablet (light).
+   No green anywhere: success is lapis, partial is amber, failure is carnelian. */
+:root {
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --font-body: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --radius-s: 8px;
+  --radius: 12px;
+  --radius-l: 18px;
+  --ease: cubic-bezier(.22, .8, .24, 1);
+  --sidebar: 264px;
+
+  /* light: clay tablet */
+  --bg: #f3eee2;
+  --bg-2: #ece5d4;
+  --surface: #fbf8f1;
+  --surface-2: #f1ead9;
+  --surface-3: #e8dfca;
+  --line: rgba(122, 92, 30, .16);
+  --line-strong: rgba(122, 92, 30, .34);
+  --ink: #191d31;
+  --ink-2: #3c4157;
+  --mute: #75705f;
+  --gold: #9a7224;
+  --gold-hi: #c39a3f;
+  --gold-ink: #fffaf0;
+  --gold-grad: linear-gradient(135deg, #c9a14a 0%, #9a7224 55%, #6f4f15 100%);
+  --gold-text: linear-gradient(180deg, #b48a35 0%, #7a5718 100%);
+  --lapis: #23408f;
+  --lapis-2: #3456b8;
+  --lapis-soft: rgba(35, 64, 143, .09);
+  --ok: #2d55c7;
+  --ok-soft: rgba(45, 85, 199, .11);
+  --warn: #b26b0c;
+  --warn-soft: rgba(178, 107, 12, .12);
+  --ko: #b4323a;
+  --ko-soft: rgba(180, 50, 58, .1);
+  --focus: 0 0 0 3px rgba(154, 114, 36, .32);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 1px 2px rgba(60, 45, 10, .06), 0 14px 34px -18px rgba(60, 45, 10, .28);
+  --shadow-pop: 0 24px 60px -20px rgba(40, 30, 10, .35), 0 2px 6px rgba(40, 30, 10, .08);
+  --glow: rgba(195, 154, 63, .18);
+  --grain-opacity: .05;
+  --emblem-filter: sepia(.15) saturate(.9);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #06070c;
+    --bg-2: #090b14;
+    --surface: #0d1020;
+    --surface-2: #131830;
+    --surface-3: #1a2040;
+    --line: rgba(212, 169, 79, .12);
+    --line-strong: rgba(212, 169, 79, .3);
+    --ink: #ede6d4;
+    --ink-2: #bdb6a3;
+    --mute: #7c8099;
+    --gold: #d6ab52;
+    --gold-hi: #f4d68c;
+    --gold-ink: #0a0b12;
+    --gold-grad: linear-gradient(135deg, #f7df9c 0%, #d2a44a 45%, #8c6526 100%);
+    --gold-text: linear-gradient(180deg, #fbe7ad 0%, #d6ab52 55%, #9c7430 100%);
+    --lapis: #5f86ff;
+    --lapis-2: #8ba7ff;
+    --lapis-soft: rgba(95, 134, 255, .12);
+    --ok: #6f97ff;
+    --ok-soft: rgba(111, 151, 255, .14);
+    --warn: #f0b04a;
+    --warn-soft: rgba(240, 176, 74, .13);
+    --ko: #ff6b72;
+    --ko-soft: rgba(255, 107, 114, .12);
+    --focus: 0 0 0 3px rgba(214, 171, 82, .35);
+    --shadow: 0 1px 0 rgba(255, 233, 180, .04) inset, 0 1px 2px rgba(0, 0, 0, .5), 0 18px 40px -22px rgba(0, 0, 0, .9);
+    --shadow-pop: 0 30px 80px -24px rgba(0, 0, 0, .95), 0 0 0 1px rgba(212, 169, 79, .14);
+    --glow: rgba(214, 171, 82, .16);
+    --grain-opacity: .07;
+    --emblem-filter: none;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #06070c;
+  --bg-2: #090b14;
+  --surface: #0d1020;
+  --surface-2: #131830;
+  --surface-3: #1a2040;
+  --line: rgba(212, 169, 79, .12);
+  --line-strong: rgba(212, 169, 79, .3);
+  --ink: #ede6d4;
+  --ink-2: #bdb6a3;
+  --mute: #7c8099;
+  --gold: #d6ab52;
+  --gold-hi: #f4d68c;
+  --gold-ink: #0a0b12;
+  --gold-grad: linear-gradient(135deg, #f7df9c 0%, #d2a44a 45%, #8c6526 100%);
+  --gold-text: linear-gradient(180deg, #fbe7ad 0%, #d6ab52 55%, #9c7430 100%);
+  --lapis: #5f86ff;
+  --lapis-2: #8ba7ff;
+  --lapis-soft: rgba(95, 134, 255, .12);
+  --ok: #6f97ff;
+  --ok-soft: rgba(111, 151, 255, .14);
+  --warn: #f0b04a;
+  --warn-soft: rgba(240, 176, 74, .13);
+  --ko: #ff6b72;
+  --ko-soft: rgba(255, 107, 114, .12);
+  --focus: 0 0 0 3px rgba(214, 171, 82, .35);
+  --shadow: 0 1px 0 rgba(255, 233, 180, .04) inset, 0 1px 2px rgba(0, 0, 0, .5), 0 18px 40px -22px rgba(0, 0, 0, .9);
+  --shadow-pop: 0 30px 80px -24px rgba(0, 0, 0, .95), 0 0 0 1px rgba(212, 169, 79, .14);
+  --glow: rgba(214, 171, 82, .16);
+  --grain-opacity: .07;
+  --emblem-filter: none;
+  color-scheme: dark;
+}
