@@ -1,0 +1,19 @@
+[Unit]
+Description=ENKI - coding practice and assessment platform
+After=network-online.target
+
+[Service]
+User=enki
+Group=enki
+WorkingDirectory=/opt/enki
+EnvironmentFile=/opt/enki/.env
+# One process: background tasks (schedules, GitHub sync) live inside it.
+ExecStart=/opt/enki/.venv/bin/uvicorn enki.main:app --host 127.0.0.1 --port 8090 --proxy-headers --no-access-log
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

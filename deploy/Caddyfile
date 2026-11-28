@@ -1,0 +1,5 @@
+# Add to /etc/caddy/Caddyfile next to your other sites (replace the domain), then: sudo systemctl reload caddy
+enki.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8090
+}
