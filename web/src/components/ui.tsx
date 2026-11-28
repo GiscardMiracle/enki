@@ -170,33 +170,53 @@ export function useScrolled() {
 /* ---------- date and time ---------- */
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
-const HOURS = Array.from({ length: 24 }, (_, h) => pad2(h));
+
+/** Two-digit field (hours or minutes): free typing, arrows to step, padded and clamped on blur. */
+function TwoDigits({ value, max, label, disabled, onChange }: {
+  value: string; max: number; label: string; disabled?: boolean; onChange: (v: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  const commit = (raw: string) => {
+    const n = Math.min(max, Math.max(0, Number(raw) || 0));
+    setText(pad2(n));
+    if (pad2(n) !== value) onChange(pad2(n));
+  };
+  return (
+    <input className="input datetime-num" aria-label={label} inputMode="numeric" maxLength={2} disabled={disabled} value={text}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => {
+        const t = e.target.value.replace(/\D/g, "").slice(0, 2);
+        setText(t);
+        if (t.length === 2 && Number(t) <= max) onChange(t);
+      }}
+      onBlur={() => commit(text)}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        const n = ((Number(text) || 0) + (e.key === "ArrowUp" ? 1 : -1) + max + 1) % (max + 1);
+        setText(pad2(n)); onChange(pad2(n));
+      }} />
+  );
+}
 
 /**
  * Same value as <input type="datetime-local"> ("YYYY-MM-DDTHH:MM", local time) but split in a date picker and
- * two 24-hour selects: the native combined picker overflows narrow drawers and hides minutes and AM/PM.
+ * a 24-hour time typed freely: the native combined picker overflows narrow drawers and hides minutes and AM/PM.
  */
 export function DateTimeInput({ value, onChange, required, defaultTime = "23:59", clearable }: {
   value: string; onChange: (v: string) => void; required?: boolean; defaultTime?: string; clearable?: boolean;
 }) {
   const [date, time = defaultTime] = value ? value.split("T") : ["", defaultTime];
   const [hh, mm] = time.split(":");
-  const minutes = Array.from({ length: 12 }, (_, i) => pad2(i * 5));
-  if (!minutes.includes("59")) minutes.push("59");
-  if (!minutes.includes(mm)) minutes.push(mm);
-  minutes.sort();
   const set = (d: string, h: string, m: string) => onChange(d ? `${d}T${h}:${m}` : "");
   return (
     <div className="datetime">
       <input className="input" type="date" required={required} value={date} onChange={(e) => set(e.target.value, hh, mm)} />
       <div className="datetime-time">
-        <select className="select" aria-label="Hour" value={hh} disabled={!date} onChange={(e) => set(date, e.target.value, mm)}>
-          {HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
-        </select>
+        <TwoDigits label="Hour" max={23} value={hh} disabled={!date} onChange={(h) => set(date, h, mm)} />
         <span className="mute">:</span>
-        <select className="select" aria-label="Minutes" value={mm} disabled={!date} onChange={(e) => set(date, hh, e.target.value)}>
-          {minutes.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
+        <TwoDigits label="Minutes" max={59} value={mm} disabled={!date} onChange={(m) => set(date, hh, m)} />
       </div>
       {clearable && date && <button type="button" className="btn btn-ghost btn-sm" title="Clear" onClick={() => onChange("")}><Icon name="close" size={14} /></button>}
     </div>
