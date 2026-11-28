@@ -32,3 +32,5 @@ Screenshot_*.png
 infos-to-delete
 enki-rules.txt
 Enki_*.png
+.client-secret
+*.secret
