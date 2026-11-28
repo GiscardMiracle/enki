@@ -126,6 +126,48 @@ CREATE TABLE IF NOT EXISTS gh_tasks (
 );
 CREATE INDEX IF NOT EXISTS gh_tasks_due ON gh_tasks(status, run_after);
 
+-- Defense of an assignment: a rubric, one slot per student, results visible to the student once published.
+CREATE TABLE IF NOT EXISTS defenses (
+    assignment_id INTEGER PRIMARY KEY REFERENCES assignments(id) ON DELETE CASCADE,
+    location      TEXT NOT NULL DEFAULT '',
+    rubric        TEXT NOT NULL DEFAULT '[]',   -- JSON [{"key", "label", "max"}]
+    published_at  REAL,
+    updated_at    REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS defense_slots (
+    id            INTEGER PRIMARY KEY,
+    assignment_id INTEGER NOT NULL REFERENCES defenses(assignment_id) ON DELETE CASCADE,
+    user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    starts_at     REAL NOT NULL,
+    minutes       INTEGER NOT NULL DEFAULT 20,
+    evaluator_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    status        TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'graded', 'absent')),
+    grades        TEXT NOT NULL DEFAULT '{}',   -- JSON {key: points}
+    feedback      TEXT NOT NULL DEFAULT '',     -- shown to the student once published
+    private_note  TEXT NOT NULL DEFAULT '',     -- staff only
+    graded_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    graded_at     REAL,
+    UNIQUE (assignment_id, user_id)
+);
+
+-- Test results pushed by Agora (signed webhook), attached to a student repository.
+CREATE TABLE IF NOT EXISTS test_results (
+    id          INTEGER PRIMARY KEY,
+    repo_id     INTEGER NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+    source_id   TEXT NOT NULL UNIQUE,           -- "<agora host>:<build id>", makes deliveries idempotent
+    job         TEXT NOT NULL DEFAULT '',
+    status      TEXT NOT NULL,                  -- success | failed | timeout | error
+    score       TEXT,
+    failed      TEXT NOT NULL DEFAULT '[]',     -- JSON [[section, label], ...]
+    style       TEXT,                           -- JSON {"major", "minor", "info"} or NULL
+    commit_sha  TEXT,
+    log         TEXT,                           -- only when the job allows students to read it
+    finished_at REAL NOT NULL,
+    received_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS test_results_repo ON test_results(repo_id, finished_at);
+
 CREATE TABLE IF NOT EXISTS audit (
     id        INTEGER PRIMARY KEY,
     at        REAL NOT NULL,
