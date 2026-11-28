@@ -17,6 +17,7 @@ APP_PERMISSIONS = {
     },
     "organization": {
         "Members": "Read and write — create the secret team of each assignment and manage its members",
+        "Administration": "Read-only (optional) — lets ENKI check the base permission and repository creation settings",
     },
 }
 

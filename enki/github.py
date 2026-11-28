@@ -141,7 +141,10 @@ class GitHub:
         r = self._ok("GET", f"/orgs/{self.org}")
         org = r.json()
         return {"org": org["login"], "name": org.get("name") or org["login"], "avatar": org.get("avatar_url"),
-                "plan": (org.get("plan") or {}).get("name"), "base_permission": org.get("default_repository_permission"),
+                "plan": (org.get("plan") or {}).get("name"),
+                # Both need the optional "Organization administration: read" permission; None = cannot tell.
+                "base_permission": org.get("default_repository_permission"),
+                "members_can_create_repositories": org.get("members_can_create_repositories"),
                 "installation_id": self._installation}
 
     def user_exists(self, login: str) -> bool:

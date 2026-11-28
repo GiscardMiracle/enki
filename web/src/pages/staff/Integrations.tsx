@@ -7,15 +7,19 @@ interface Status {
   org: string; prefix: string; app_configured: boolean; oauth_configured: boolean; mail_configured: boolean;
   callback_url: string; homepage_url: string;
   permissions: { repository: Record<string, string>; organization: Record<string, string> };
-  status: null | { org: string; name: string; avatar: string | null; plan: string | null; base_permission: string | null; installation_id: number };
+  status: null | {
+    org: string; name: string; avatar: string | null; plan: string | null; installation_id: number;
+    base_permission: string | null; members_can_create_repositories: boolean | null;
+  };
   error: string | null;
 }
 
-function Check({ ok, label, hint }: { ok: boolean; label: string; hint?: string }) {
+/** ok: true = good, false = to fix, null = ENKI cannot tell. */
+function Check({ ok, label, hint }: { ok: boolean | null; label: string; hint?: string }) {
   return (
     <div className="row" style={{ alignItems: "flex-start" }}>
-      <span className={`badge ${ok ? "badge-ok" : "badge-warn"}`} style={{ width: 22, padding: 0, justifyContent: "center" }}>
-        <Icon name={ok ? "check" : "alert"} size={12} />
+      <span className={`badge ${ok === null ? "" : ok ? "badge-ok" : "badge-warn"}`} style={{ width: 22, padding: 0, justifyContent: "center" }}>
+        <Icon name={ok === null ? "info" : ok ? "check" : "alert"} size={12} />
       </span>
       <div><b style={{ fontWeight: 600 }}>{label}</b>{hint && <div className="mute small">{hint}</div>}</div>
     </div>
@@ -61,8 +65,12 @@ export default function Integrations() {
             <Check ok={s.app_configured} label="App credentials" hint="ENKI_GITHUB_APP_ID, ENKI_GITHUB_APP_KEY_FILE" />
             <Check ok={connected} label="App installed on the organization" />
             <Check ok={s.oauth_configured} label="Sign in with GitHub" hint="ENKI_GITHUB_CLIENT_ID, ENKI_GITHUB_CLIENT_SECRET" />
-            <Check ok={connected && base === "none"} label="Base permission: No permission"
-              hint={connected ? `Currently "${base}". Members must not see every repository.` : "Checked once connected."} />
+            <Check
+              ok={!connected || base == null ? null : base === "none" && s.status!.members_can_create_repositories === false}
+              label="Base permission: No permission, no repository creation by members"
+              hint={!connected ? "Checked once connected."
+                : base == null ? "Cannot be checked: give the app Organization → Administration: Read-only to let ENKI verify it."
+                : `Base permission "${base}"${s.status!.members_can_create_repositories ? ", members can create repositories" : ""}.`} />
             <Check ok={s.mail_configured} label="Emails (SMTP)" hint="Invitations and password resets" />
           </div>
         </div>

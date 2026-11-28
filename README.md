@@ -167,6 +167,7 @@ The **Integrations** page shows the live status and this guide with the exact UR
    - Repository → **Contents**: read & write (template generation, exam submissions later)
    - Repository → **Metadata**: read-only
    - Organization → **Members**: read & write (assignment teams)
+   - Organization → **Administration**: read-only, optional (lets the Integrations page verify the base permission)
 3. Generate a **private key** and a **client secret**; install the app on the organization (all repositories).
 4. On the server: `sudo install -o enki -g enki -m 600 <key>.pem /opt/enki/data/github-app.pem`, fill the
    `ENKI_GITHUB_*` variables in `/opt/enki/.env`, `sudo systemctl restart enki`.
