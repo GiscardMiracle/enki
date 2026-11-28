@@ -15,9 +15,10 @@ tests run on <a href="#agora-integration-planned">Agora</a>, results and defense
 | Owner account, "no group yet" screen, light/dark themes | ✅ done |
 | GitHub App: sign-in with GitHub, one secret team + one repo per student per assignment | ✅ done |
 | Assignments (Markdown instructions, opening date, deadline, automatic read-only lock) | ✅ done |
-| Defenses: slots, grading, feedback published on demand | 🔜 next |
-| Agora results published to students | 🔜 |
-| Live exams with timer and focus-loss flags | 🔜 |
+| Defenses: rubric, slots, grading, feedback published on demand | ✅ done |
+| Agora results published to students (signed webhook, Agora branch `enki-publish`) | ✅ done |
+| Live exams: full screen, server timer, autosave, focus-loss flags, proctor board, ZIP export | ✅ done |
+| Exam submissions pushed to GitHub for Agora grading | 🔜 next |
 
 ## Stack
 
@@ -161,14 +162,39 @@ The **Integrations** page shows the live status and this guide with the exact UR
 
 ## Roadmap notes
 
-### Agora integration (planned)
+## Defenses
 
-Agora gets a *publish to students* switch per run and per schedule. When such a build ends, Agora sends a signed
-(HMAC) webhook to ENKI with the score, failed tests by section, coding-style counts and commit. ENKI maps the repository
-name back to the student and assignment. Students see the summary; the full log only if the job allows it.
+On an assignment's **Defense** tab: a location and a rubric (criteria with their maximum), then *Schedule* creates one
+slot per student without one (by last name or random, minutes per student, break between, optional evaluator).
+Evaluators grade each criterion, write feedback for the student and a private note for staff, or mark the student absent.
+*Publish results* shows each student **their own** grade, the detail per criterion and the feedback; never the private
+note, never anyone else's result. *Hide results* takes them back.
 
-### Live exams (planned)
+## Agora results
 
-Full screen required; every focus loss, tab switch, paste and disconnection is timestamped and flagged.
-Work happens in an in-browser editor with autosave; at the end ENKI freezes it and pushes it to the student's
-exam repository, so Agora grades it like any assignment.
+Agora (branch `enki-publish`) can publish a build to ENKI: *show to students* on its run buttons and on scheduled runs.
+Once the build ends, Agora POSTs it to `/api/integrations/agora/results`, signed with the shared secret:
+
+```
+X-Enki-Timestamp: <unix seconds>
+X-Enki-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>">
+```
+
+Deliveries older than 5 minutes are refused, the same build is stored once, and the repository name
+(`AI-ENKI-<assignment>-<firstname.lastname>`) tells ENKI which student it belongs to. The student sees the score,
+failed tests by section and coding-style counts on the assignment page; the full output only if the Agora job allows it.
+Set the same random value in `ENKI_AGORA_SECRET` (ENKI) and `AGORA_ENKI_SECRET` (Agora), and `AGORA_ENKI_URL` to ENKI's URL.
+
+## Live exams
+
+A browser cannot prevent someone from leaving a window; it can notice it. The exam room asks for full screen and reports
+every window blur, hidden tab, full-screen exit, paste and lost connection; the server timestamps each event and counts
+the flags. The subject is only revealed once the student starts. The timer is the server's: each student gets
+`duration` minutes from their start, capped by the closing time, saves are refused afterwards (30 s of network slack)
+and the work is submitted automatically at zero. Work is saved every 5 seconds.
+
+Proctors follow a live board (time left, flags, last save, connection) with each student's timeline, and download every
+submission as one ZIP (`<username>/<files>`, plus `flags.csv` and each student's event log).
+
+Next step: push each submission to an `AI-ENKI-<exam>-<firstname.lastname>` repository so Agora grades exams like
+any assignment.
