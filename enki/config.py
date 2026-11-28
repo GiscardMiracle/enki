@@ -44,6 +44,9 @@ GITHUB_CLIENT_SECRET = os.environ.get("ENKI_GITHUB_CLIENT_SECRET", "").strip()
 # Repositories are named <prefix>-<assignment>-<firstname.lastname>, teams <prefix>-<assignment>.
 REPO_PREFIX = os.environ.get("ENKI_REPO_PREFIX", "AI-ENKI").strip()
 
+# Shared secret with Agora: it signs the test results it publishes to students (HMAC-SHA256).
+AGORA_SECRET = os.environ.get("ENKI_AGORA_SECRET", "")
+
 SESSION_DAYS = _int("ENKI_SESSION_DAYS", 14)
 INVITE_HOURS = _int("ENKI_INVITE_HOURS", 72)
 
