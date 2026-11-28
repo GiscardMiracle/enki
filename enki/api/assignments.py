@@ -268,23 +268,23 @@ def archive(aid: int, v: Viewer = Depends(manage)):
 
 
 @router.delete("/{aid}")
-def delete(aid: int, github_too: bool = False, v: Viewer = Depends(manage)):
-    """Deletes the assignment and everything attached to it in ENKI (repositories list, defense, test results).
-    With github_too, its repositories and secret team are deleted on GitHub as well, in the background."""
+def delete(aid: int, keep_github: bool = False, v: Viewer = Depends(manage)):
+    """Deletes the assignment and everything attached to it in ENKI (repositories list, defense, test results),
+    and by default its repositories and secret team on GitHub too (in the background). keep_github leaves GitHub as is."""
     with db.tx() as c:
         a = _get(c, aid, v)
         repos = db.rows(c, "SELECT name, url FROM repos WHERE assignment_id=?", aid)
-        names = [r["name"] for r in repos]  # all of them: one may exist on GitHub without its url recorded
-        created = sum(1 for r in repos if r["url"])
         c.execute("DELETE FROM assignments WHERE id=?", aid)  # cascades; queued GitHub work for it goes too
-        if github_too:
-            for name in names:
-                tasks.enqueue_deletion(c, "delete-repo", name)
-            if a["team_slug"]:
-                tasks.enqueue_deletion(c, "delete-team", a["team_slug"])
+        deleted = 0
+        if not keep_github:
+            for r in repos:  # all of them: one may exist on GitHub without its url recorded (404 counts as done)
+                tasks.enqueue_deletion(c, "delete-repo", r["name"])
+            if a["status"] != "draft" or a["team_slug"]:  # the team exists from publication, before any repository
+                tasks.enqueue_deletion(c, "delete-team", a["team_slug"] or tasks.team_name(a["slug"]))
+            deleted = len(repos)
         db.audit(c, v.id, "assignment.delete", a["slug"],
-                 f"{created} GitHub repositories deleted" if github_too else "GitHub repositories kept")
-    return {"ok": True, "github_deleted": created if github_too else 0}
+                 "GitHub repositories kept" if keep_github else f"{deleted} GitHub repositories and the team deleted")
+    return {"ok": True, "github_deleted": deleted}
 
 
 # ---------------- students ----------------

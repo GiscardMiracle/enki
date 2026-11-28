@@ -189,24 +189,24 @@ def test_slug_cannot_change_after_publish(client, gh):
     assert client.patch(f"/api/assignments/{aid}", json={"slug": "other"}).status_code == 400
 
 
-def test_delete_published_keeps_github_by_default(client, gh):
+def test_delete_can_keep_github(client, gh):
     promo, _ = _setup(client)
     aid = _assignment(client, promo)
     client.post(f"/api/assignments/{aid}/publish")
     tasks.run_pending()
-    assert client.delete(f"/api/assignments/{aid}").json()["github_deleted"] == 0
+    assert client.delete(f"/api/assignments/{aid}?keep_github=true").json()["github_deleted"] == 0
     tasks.run_pending()
     assert client.get(f"/api/assignments/{aid}").status_code == 404
     assert len(gh.repos) == 2 and "ai-enki-my-printf" in gh.teams
 
 
-def test_delete_with_github_removes_repos_and_team(client, gh):
+def test_delete_removes_repos_and_team_by_default(client, gh):
     promo, _ = _setup(client)
     aid = _assignment(client, promo)
     client.post(f"/api/assignments/{aid}/publish")
     tasks.run_pending()
     assert len(gh.repos) == 2
-    assert client.delete(f"/api/assignments/{aid}?github_too=true").json()["github_deleted"] == 2
+    assert client.delete(f"/api/assignments/{aid}").json()["github_deleted"] == 3  # rows, created or not
     tasks.run_pending()
     assert gh.repos == {} and gh.teams == {}
     with db.read() as c:

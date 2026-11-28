@@ -147,9 +147,9 @@ Life of an assignment:
    invitation and the clone command.
 4. **Deadline** — every student's access switches to **read-only** (pending invitations too). Moving the deadline later
    gives write access back; *Lock now* / *Unlock* do it by hand.
-5. **Archive or delete** — *Archive* hides it and keeps everything. *Delete* removes the assignment from ENKI with its
-   defense and test results; the GitHub repositories and the team are kept unless *Also delete on GitHub* is ticked
-   (the slug must then be typed), in which case the worker deletes them in the background.
+5. **Archive or delete** — *Archive* hides it and keeps everything. *Delete* (the slug must be typed) removes the
+   assignment from ENKI with its defense and test results, and by default its repositories and its team on GitHub,
+   deleted in the background by the worker; *Keep the repositories and the team on GitHub* leaves GitHub untouched.
 
 Students who join a promotion later, or whose GitHub username is filled in later, get their repository automatically.
 
