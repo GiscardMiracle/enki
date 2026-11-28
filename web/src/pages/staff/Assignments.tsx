@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Countdown } from "../../components/Countdown";
 import { Icon } from "../../components/Icon";
 import { Markdown } from "../../components/Markdown";
-import { Alert, Drawer, Empty, Spinner, useToast } from "../../components/ui";
+import { Alert, DateTimeInput, Drawer, Empty, Spinner, useToast } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fromLocalInput, fullDate, slugify, toLocalInput } from "../../lib/format";
@@ -180,11 +180,9 @@ export function AssignmentEditor({ initial, groups, prefix, onClose, onSaved }: 
             : <textarea className="textarea input-mono" style={{ minHeight: 200 }} value={f.description}
               placeholder={"## Goal\nRecode printf…\n\n## Rules\n- Allowed functions: write, malloc, free"} onChange={(e) => setF({ ...f, description: e.target.value })} />}
         </div>
-        <div className="grid-2">
-          <label className="field"><span>Opens</span><input className="input" type="datetime-local" value={f.starts} onChange={(e) => setF({ ...f, starts: e.target.value })} />
-            <small>Empty: as soon as published.</small></label>
-          <label className="field"><span>Deadline</span><input className="input" type="datetime-local" required value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></label>
-        </div>
+        <div className="field"><span>Opens</span><DateTimeInput value={f.starts} defaultTime="09:00" clearable onChange={(v) => setF({ ...f, starts: v })} />
+          <small>Empty: as soon as published.</small></div>
+        <div className="field"><span>Deadline</span><DateTimeInput value={f.due} required onChange={(v) => setF({ ...f, due: v })} /></div>
         <label className="check"><input type="checkbox" checked={f.lock} onChange={(e) => setF({ ...f, lock: e.target.checked })} /> Switch repositories to read-only at the deadline</label>
         <div className="field"><span>Given to</span>
           {students.length ? (

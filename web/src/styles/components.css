@@ -255,3 +255,10 @@
 .step > div, .copy-box, .detail-grid > * { min-width: 0; }
 .guide { margin: 0; padding-left: 22px; display: grid; gap: 16px; }
 .guide > li::marker { color: var(--gold); font-weight: 600; }
+
+/* Date + 24-hour time, on one line when there is room. */
+.datetime { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.datetime > .input { flex: 1 1 160px; min-width: 0; }
+.datetime-time { display: flex; align-items: center; gap: 4px; }
+.datetime-time .select { width: 68px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.datetime-time .select:disabled { opacity: .5; }

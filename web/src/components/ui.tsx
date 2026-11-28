@@ -77,8 +77,8 @@ export function Modal({ onClose, children }: { onClose: () => void; children: Re
   );
 }
 
-export function Confirm({ title, body, action, danger, onConfirm, onClose }: {
-  title: string; body: ReactNode; action: string; danger?: boolean; onConfirm: () => Promise<void> | void; onClose: () => void;
+export function Confirm({ title, body, action, danger, disabled, onConfirm, onClose }: {
+  title: string; body: ReactNode; action: string; danger?: boolean; disabled?: boolean; onConfirm: () => Promise<void> | void; onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -89,7 +89,7 @@ export function Confirm({ title, body, action, danger, onConfirm, onClose }: {
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
           <button
-            className={`btn ${danger ? "btn-danger" : "btn-gold"}`} disabled={busy}
+            className={`btn ${danger ? "btn-danger" : "btn-gold"}`} disabled={busy || disabled}
             onClick={async () => { setBusy(true); try { await onConfirm(); onClose(); } finally { setBusy(false); } }}
           >
             {busy && <span className="spinner" />}{action}
@@ -165,4 +165,40 @@ export function useScrolled() {
     return () => window.removeEventListener("scroll", h);
   }, []);
   return scrolled;
+}
+
+/* ---------- date and time ---------- */
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+const HOURS = Array.from({ length: 24 }, (_, h) => pad2(h));
+
+/**
+ * Same value as <input type="datetime-local"> ("YYYY-MM-DDTHH:MM", local time) but split in a date picker and
+ * two 24-hour selects: the native combined picker overflows narrow drawers and hides minutes and AM/PM.
+ */
+export function DateTimeInput({ value, onChange, required, defaultTime = "23:59", clearable }: {
+  value: string; onChange: (v: string) => void; required?: boolean; defaultTime?: string; clearable?: boolean;
+}) {
+  const [date, time = defaultTime] = value ? value.split("T") : ["", defaultTime];
+  const [hh, mm] = time.split(":");
+  const minutes = Array.from({ length: 12 }, (_, i) => pad2(i * 5));
+  if (!minutes.includes("59")) minutes.push("59");
+  if (!minutes.includes(mm)) minutes.push(mm);
+  minutes.sort();
+  const set = (d: string, h: string, m: string) => onChange(d ? `${d}T${h}:${m}` : "");
+  return (
+    <div className="datetime">
+      <input className="input" type="date" required={required} value={date} onChange={(e) => set(e.target.value, hh, mm)} />
+      <div className="datetime-time">
+        <select className="select" aria-label="Hour" value={hh} disabled={!date} onChange={(e) => set(date, e.target.value, mm)}>
+          {HOURS.map((h) => <option key={h} value={h}>{h}</option>)}
+        </select>
+        <span className="mute">:</span>
+        <select className="select" aria-label="Minutes" value={mm} disabled={!date} onChange={(e) => set(date, hh, e.target.value)}>
+          {minutes.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </div>
+      {clearable && date && <button type="button" className="btn btn-ghost btn-sm" title="Clear" onClick={() => onChange("")}><Icon name="close" size={14} /></button>}
+    </div>
+  );
 }

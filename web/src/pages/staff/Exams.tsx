@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
-import { Alert, Avatar, Drawer, Empty, Spinner, useToast } from "../../components/ui";
+import { Alert, Avatar, DateTimeInput, Drawer, Empty, Spinner, useToast } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { ago, fromLocalInput, fullDate, fullName, slugify, toLocalInput } from "../../lib/format";
@@ -88,10 +88,8 @@ function ExamEditor({ initial, groups, onClose, onDone }: { initial: ExamFull | 
         <label className="field"><span>Title</span><input className="input" required value={f.title}
           onChange={(e) => setF({ ...f, title: e.target.value, slug: initial ? f.slug : slugify(e.target.value) })} /></label>
         <label className="field"><span>Slug</span><input className="input input-mono" required value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} /></label>
-        <div className="grid-2">
-          <label className="field"><span>Opens</span><input className="input" type="datetime-local" required value={f.opens} onChange={(e) => setF({ ...f, opens: e.target.value })} /></label>
-          <label className="field"><span>Closes</span><input className="input" type="datetime-local" required value={f.closes} onChange={(e) => setF({ ...f, closes: e.target.value })} /></label>
-        </div>
+        <div className="field"><span>Opens</span><DateTimeInput value={f.opens} required defaultTime="09:00" onChange={(v) => setF({ ...f, opens: v })} /></div>
+        <div className="field"><span>Closes</span><DateTimeInput value={f.closes} required defaultTime="12:00" onChange={(v) => setF({ ...f, closes: v })} /></div>
         <label className="field"><span>Duration once started (minutes)</span><input className="input" type="number" min={5} max={600} value={f.minutes} onChange={(e) => setF({ ...f, minutes: Number(e.target.value) })} /></label>
         <div className="field"><span>Given to</span><div className="chips">
           {groups.filter((g) => g.kind === "students").map((g) => (

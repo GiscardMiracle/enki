@@ -85,7 +85,7 @@ export default function AssignmentDetail() {
         </div>
         {manage && (
           <div className="row row-wrap">
-            {a.status === "draft" && <button className="btn btn-danger" onClick={() => setConfirm("delete")}><Icon name="trash" /></button>}
+            <button className="btn btn-danger" title="Delete" onClick={() => setConfirm("delete")}><Icon name="trash" /></button>
             {a.status === "published" && (a.locked_at
               ? <button className="btn" onClick={() => setConfirm("unlock")}><Icon name="key" /> Unlock</button>
               : <button className="btn" onClick={() => setConfirm("lock")}><Icon name="lock" /> Lock now</button>)}
@@ -182,8 +182,38 @@ export default function AssignmentDetail() {
         body="Students can push again. If the deadline is past, the automatic lock will not fire again unless you move the deadline." onConfirm={() => act("unlock", "Unlocking queued")} />}
       {confirm === "archive" && <Confirm title="Archive this assignment?" action="Archive" onClose={() => setConfirm(null)}
         body="It leaves the published list and stops syncing. GitHub repositories are kept." onConfirm={() => act("archive", "Archived")} />}
-      {confirm === "delete" && <Confirm title="Delete this draft?" action="Delete" danger onClose={() => setConfirm(null)}
-        body="Nothing was created on GitHub yet." onConfirm={() => api.del(`/api/assignments/${a.id}`).then(() => { toast("Draft deleted", "ok"); nav("/assignments"); }, (e) => toast(errorText(e), "ko"))} />}
+      {confirm === "delete" && <DeleteAssignment a={a} onClose={() => setConfirm(null)} onDone={() => nav("/assignments")} />}
     </div>
+  );
+}
+
+/** Deleting is final: repositories on GitHub are only deleted when asked, and then the slug must be typed. */
+function DeleteAssignment({ a, onClose, onDone }: { a: Detail; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const created = a.repos.filter((r) => r.url).length;
+  const [github, setGithub] = useState(false);
+  const [typed, setTyped] = useState("");
+  const draft = a.status === "draft" && !created;
+  return (
+    <Confirm title={draft ? "Delete this draft?" : `Delete ${a.title}?`} action="Delete for good" danger onClose={onClose}
+      disabled={github && typed.trim() !== a.slug}
+      body={draft ? "Nothing was created on GitHub yet." : (
+        <div className="stack-s">
+          <p>The assignment, its repository list, its defense (slots, grades) and its test results are removed from ENKI. This cannot be undone.</p>
+          {created > 0 && (
+            <label className="check"><input type="checkbox" checked={github} onChange={(e) => setGithub(e.target.checked)} />
+              Also delete {created === 1 ? "its GitHub repository" : `its ${created} GitHub repositories`} and its team, with the students' code</label>
+          )}
+          {github && (
+            <label className="field"><span>Type <span className="mono" style={{ textTransform: "none", letterSpacing: 0 }}>{a.slug}</span> to confirm</span>
+              <input className="input input-mono" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
+          )}
+          {created > 0 && !github && <p className="small">The repositories stay on GitHub, in the organization.</p>}
+        </div>
+      )}
+      onConfirm={() => api.del<{ github_deleted: number }>(`/api/assignments/${a.id}${github ? "?github_too=true" : ""}`).then((r) => {
+        toast(r.github_deleted ? `Deleted · ${r.github_deleted} GitHub repositories are being removed` : "Assignment deleted", "ok");
+        onDone();
+      }, (e) => toast(errorText(e), "ko"))} />
   );
 }

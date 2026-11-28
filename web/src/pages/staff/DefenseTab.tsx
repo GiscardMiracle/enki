@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Icon } from "../../components/Icon";
-import { Alert, Avatar, Confirm, Drawer, Empty, Spinner, useToast } from "../../components/ui";
+import { Alert, Avatar, Confirm, DateTimeInput, Drawer, Empty, Spinner, useToast } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fromLocalInput, fullDate, fullName, slugify } from "../../lib/format";
@@ -150,7 +150,7 @@ function ScheduleDrawer({ aid, staff, count, onClose, onDone }: { aid: number; s
       footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button className="btn btn-gold" form="sched-form">Create slots</button></>}>
       <form id="sched-form" className="stack" onSubmit={submit}>
         {error && <Alert tone="ko">{error}</Alert>}
-        <label className="field"><span>First slot</span><input className="input" type="datetime-local" required value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+        <div className="field"><span>First slot</span><DateTimeInput value={f.start} required defaultTime="09:00" onChange={(v) => setF({ ...f, start: v })} /></div>
         <div className="grid-2">
           <label className="field"><span>Minutes per student</span><input className="input" type="number" min={5} max={240} value={f.minutes} onChange={(e) => setF({ ...f, minutes: Number(e.target.value) })} /></label>
           <label className="field"><span>Break between</span><input className="input" type="number" min={0} max={120} value={f.gap} onChange={(e) => setF({ ...f, gap: Number(e.target.value) })} /></label>
