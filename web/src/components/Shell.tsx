@@ -15,6 +15,7 @@ const STAFF: { title: string; items: Item[] }[] = [
     items: [
       { to: "/", label: "Overview", icon: "home" },
       { to: "/assignments", label: "Assignments", icon: "scroll" },
+      { to: "/exams", label: "Live exams", icon: "hourglass" },
     ],
   },
   {

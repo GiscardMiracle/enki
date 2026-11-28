@@ -27,6 +27,8 @@ export default function StudentHome() {
   const [data, setData] = useState<{ assignments: StudentAssignment[]; github_login: string | null } | null>(null);
   const [error, setError] = useState("");
   const defenses = useMyDefenses();
+  const [exams, setExams] = useState<{ id: number; title: string; opens_at: number; closes_at: number; minutes: number; session: { submitted_at: number | null } | null }[]>([]);
+  useEffect(() => { api.get<typeof exams>("/api/me/exams").then(setExams, () => undefined); }, []);
   useEffect(() => { api.get<typeof data>("/api/me/assignments").then(setData, (e) => setError(errorText(e))); }, []);
 
   const now = Date.now() / 1000;
@@ -59,6 +61,19 @@ export default function StudentHome() {
         <div className="card"><Empty title="No assignment yet">When an assignment is given to your promotion, it appears here with its deadline and your repository.</Empty></div>
       ) : (
         <div className="stack" style={{ gap: 32 }}>
+          {exams.length > 0 && (
+            <section>
+              <h2 style={{ fontSize: 18, marginBottom: 14 }}>Live exams</h2>
+              <div className="a-grid">{exams.map((e) => (
+                <Link key={e.id} to={`/exams/${e.id}`} className="card a-card framed">
+                  <div className="row"><span className="badge badge-lapis">{e.minutes} min</span><div className="grow" />
+                    {e.session?.submitted_at ? <span className="badge badge-ok">submitted</span> : e.session ? <span className="badge badge-warn badge-dot">in progress</span> : null}</div>
+                  <h3>{e.title}</h3>
+                  <span className="mute small">{fullDate(e.opens_at)} → {fullDate(e.closes_at)}</span>
+                </Link>
+              ))}</div>
+            </section>
+          )}
           {defenses.length > 0 && (
             <section>
               <h2 style={{ fontSize: 18, marginBottom: 14 }}>Defenses</h2>

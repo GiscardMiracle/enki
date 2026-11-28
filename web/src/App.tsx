@@ -9,11 +9,13 @@ import Pending from "./pages/Pending";
 import SetPassword from "./pages/SetPassword";
 import AssignmentDetail from "./pages/staff/AssignmentDetail";
 import Assignments from "./pages/staff/Assignments";
+import Exams, { ExamBoard } from "./pages/staff/Exams";
 import Groups from "./pages/staff/Groups";
 import Integrations from "./pages/staff/Integrations";
 import Overview from "./pages/staff/Overview";
 import Users from "./pages/staff/Users";
 import AssignmentView from "./pages/student/AssignmentView";
+import ExamRoom from "./pages/student/ExamRoom";
 import StudentHome from "./pages/student/Home";
 
 function NotFound() {
@@ -68,7 +70,10 @@ export default function App() {
         {staff && <Route path="assignments" element={<Assignments />} />}
         {staff && <Route path="assignments/:id" element={<AssignmentDetail />} />}
         {staff && can("integrations.manage") && <Route path="integrations" element={<Integrations />} />}
+        {staff && <Route path="exams" element={<Exams />} />}
+        {staff && <Route path="exams/:id" element={<ExamBoard />} />}
         {!staff && <Route path="assignments/:slug" element={<AssignmentView />} />}
+        {!staff && <Route path="exams/:id" element={<ExamRoom />} />}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
