@@ -5,13 +5,13 @@ import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, config, db, owner, tasks
-from .api import assignments, defenses, exams, groups, integrations, results, users
+from .api import assignments, defenses, exams, groups, integrations, overview, results, users
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -59,6 +59,7 @@ async def security_headers(request: Request, call_next):
 
 app.add_exception_handler(users._DryRun, users.dry_run_handler)
 app.include_router(auth.router)
+app.include_router(overview.router)
 app.include_router(users.router)
 app.include_router(groups.router)
 app.include_router(assignments.router)
@@ -74,23 +75,6 @@ app.include_router(exams.student_router)
 @app.get("/api/health")
 def health():
     return {"ok": True}
-
-
-@app.get("/api/overview")
-def overview(v: auth.Viewer = Depends(auth.require_staff)):
-    with db.read() as c:
-        count = lambda sql, *a: c.execute(sql, *a).fetchone()[0]  # noqa: E731
-        return {
-            "students": count("SELECT COUNT(*) FROM users WHERE kind='student' AND active=1"),
-            "staff": count("SELECT COUNT(*) FROM users WHERE kind='staff' AND active=1"),
-            "pending": count(
-                "SELECT COUNT(*) FROM users u WHERE is_owner=0 AND active=1 "
-                "AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.user_id=u.id)"
-            ),
-            "invited": count("SELECT COUNT(*) FROM users WHERE password_hash IS NULL AND active=1"),
-            "student_groups": count("SELECT COUNT(*) FROM groups WHERE kind='students'"),
-            "staff_groups": count("SELECT COUNT(*) FROM groups WHERE kind='staff'"),
-        }
 
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
