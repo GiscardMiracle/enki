@@ -8,11 +8,13 @@ import { api, errorText } from "../../lib/api";
 import { fullDate } from "../../lib/format";
 import type { StudentAssignment } from "../../lib/types";
 import { RepoBadge } from "./Home";
+import { DefenseCard, TestResults, useMyDefenses } from "./Results";
 
 export default function AssignmentView() {
   const { slug } = useParams();
   const [a, setA] = useState<StudentAssignment | null>(null);
   const [error, setError] = useState("");
+  const defenses = useMyDefenses();
   useEffect(() => { api.get<StudentAssignment>(`/api/me/assignments/${slug}`).then(setA, (e) => setError(errorText(e))); }, [slug]);
 
   if (error) return <div className="page"><Alert tone="ko">{error}</Alert></div>;
@@ -42,7 +44,13 @@ export default function AssignmentView() {
         </div>
       </div>
       <div className="detail-grid" style={{ display: "grid", gap: 20, gridTemplateColumns: "minmax(0, 1fr) 340px", alignItems: "start" }}>
-        <div className="card card-pad">{a.description ? <Markdown source={a.description} /> : <Empty title="No instructions" />}</div>
+        <div className="stack" style={{ gap: 20 }}>
+          <div className="card card-pad">{a.description ? <Markdown source={a.description} /> : <Empty title="No instructions" />}</div>
+          <div className="card card-pad stack">
+            <span className="label">Test results</span>
+            <TestResults slug={a.slug} />
+          </div>
+        </div>
         <aside className="stack">
           <div className="card card-pad framed">
             <span className="label">Your repository</span>
@@ -60,6 +68,7 @@ export default function AssignmentView() {
               </div>
             )}
           </div>
+          {defenses.filter((d) => d.slug === a.slug).map((d) => <DefenseCard key={d.slug} d={d} />)}
           <div className="card card-pad">
             <dl className="kv">
               {a.starts_at && <><dt>Opened</dt><dd>{fullDate(a.starts_at)}</dd></>}

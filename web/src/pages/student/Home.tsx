@@ -7,6 +7,7 @@ import { api, errorText } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { fullDate } from "../../lib/format";
 import type { StudentAssignment } from "../../lib/types";
+import { DefenseCard, useMyDefenses } from "./Results";
 
 export function RepoBadge({ a }: { a: StudentAssignment }) {
   const r = a.repo;
@@ -25,6 +26,7 @@ export default function StudentHome() {
   const { me } = useAuth();
   const [data, setData] = useState<{ assignments: StudentAssignment[]; github_login: string | null } | null>(null);
   const [error, setError] = useState("");
+  const defenses = useMyDefenses();
   useEffect(() => { api.get<typeof data>("/api/me/assignments").then(setData, (e) => setError(errorText(e))); }, []);
 
   const now = Date.now() / 1000;
@@ -57,6 +59,12 @@ export default function StudentHome() {
         <div className="card"><Empty title="No assignment yet">When an assignment is given to your promotion, it appears here with its deadline and your repository.</Empty></div>
       ) : (
         <div className="stack" style={{ gap: 32 }}>
+          {defenses.length > 0 && (
+            <section>
+              <h2 style={{ fontSize: 18, marginBottom: 14 }}>Defenses</h2>
+              <div className="a-grid">{defenses.map((d) => <DefenseCard key={d.slug} d={d} />)}</div>
+            </section>
+          )}
           {open.length > 0 && <Cards title="In progress" items={open} />}
           {past.length > 0 && <Cards title="Closed" items={past} />}
         </div>
