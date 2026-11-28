@@ -1,0 +1,174 @@
+<p align="center"><img src="docs/emblem.png" alt="ENKI" width="520"></p>
+
+<p align="center"><b>ENKI</b> — <i>Where Knowledge Becomes Skill.</i><br>
+A coding practice and assessment platform: staff publish assignments, students submit through GitHub,
+tests run on <a href="#agora-integration-planned">Agora</a>, results and defense feedback come back to each student.</p>
+
+---
+
+## Status
+
+| Area | State |
+|------|-------|
+| Accounts (one by one, CSV import with preview), invitations, password reset | ✅ done |
+| Groups (student promotions, staff groups with permissions and scope), RBAC | ✅ done |
+| Owner account, "no group yet" screen, light/dark themes | ✅ done |
+| GitHub App: sign-in with GitHub, one secret team + one repo per student per assignment | ✅ done |
+| Assignments (Markdown instructions, opening date, deadline, automatic read-only lock) | ✅ done |
+| Defenses: slots, grading, feedback published on demand | 🔜 next |
+| Agora results published to students | 🔜 |
+| Live exams with timer and focus-loss flags | 🔜 |
+
+## Stack
+
+```
+Caddy (HTTPS) ── uvicorn :8090 ── FastAPI (enki/)  ── SQLite WAL (data/enki.db)
+                                   └─ serves web/dist (React + TypeScript + Vite)
+```
+
+One process, one SQLite file: it sits comfortably next to Agora on the same VPS.
+
+## Access model
+
+- **No sign-up.** Only staff with the `users.manage` permission create accounts.
+- Each account has a **kind**: `staff` or `student`. The kind alone gives nothing.
+- **Groups give access.** Until an account belongs to at least one group of its kind, it only sees
+  *"Your tablet is not yet inscribed"*.
+  - *Student groups* (`students-2031`…) receive assignments, exams and defenses.
+  - *Staff groups* (`evaluators`, `admins`…) carry permissions and can be limited to some student groups (scope).
+- **The owner** has every permission. Nobody else can edit, deactivate or delete the owner.
+- Nobody can grant (or remove) a permission they do not hold: no privilege escalation through groups.
+
+| Permission | Allows |
+|------------|--------|
+| `users.manage` | create, edit, deactivate accounts |
+| `groups.manage` | create groups, manage members |
+| `assignments.manage` | create and edit assignments |
+| `defenses.manage` / `defenses.grade` | schedule defenses / grade and give feedback |
+| `results.publish` | publish results to students |
+| `exams.manage` / `exams.proctor` | create live exams / watch them and review flags |
+| `integrations.manage` | configure GitHub and Agora |
+
+### Accounts
+
+- Username defaults to `firstname.lastname`, lowercase, accents removed (`Éloïse Lefèvre` → `eloise.lefevre`,
+  `Jean Éric De La Fontaine` → `jean-eric.de-la-fontaine`); duplicates get a number (`jean.dupont2`).
+- Each account stores its full name, email and GitHub username.
+- New accounts receive an activation link (valid 72 h) to choose their password. Without SMTP configured,
+  the link is shown to the admin, who hands it over.
+- Deactivating an account signs it out everywhere and keeps its history.
+
+### CSV import
+
+Header row required, comma or semicolon separated, UTF-8:
+
+```csv
+first_name,last_name,email,github,username,groups
+Jean,Dupont,jean.dupont@example.com,jdupont,,students-2031
+Éloïse,Lefèvre,eloise@example.com,eloise-l,,
+```
+
+`username` and `groups` (slugs separated by spaces or `|`) are optional; French headers (`prénom`, `nom`) work too.
+The upload is always previewed first: every row shows its future username or its error. Valid rows are created on confirm.
+
+## Development
+
+Requirements: Python ≥ 3.12 with [uv](https://docs.astral.sh/uv/), Node ≥ 20.
+
+```bash
+uv sync                                   # backend deps
+(cd web && npm install)                   # frontend deps
+
+# backend on :8090 (creates the owner at first start)
+ENKI_OWNER_EMAIL=me@example.com ENKI_OWNER_PASSWORD=change-me-please \
+  uv run uvicorn enki.main:app --reload --port 8090
+
+# frontend with hot reload on :5173 (proxies /api to :8090)
+cd web && npm run dev
+```
+
+Tests and checks:
+
+```bash
+uv run pytest -q
+cd web && npm run typecheck && npm run build
+```
+
+Lost the owner password: `cd /opt/enki && sudo -u enki .venv/bin/python -m enki.owner`.
+
+## Deployment (same VPS as Agora)
+
+```bash
+git clone <this repo> enki && cd enki
+sudo bash deploy/install.sh        # 1st run creates /opt/enki/.env, then stops
+sudo nano /opt/enki/.env           # owner email/name, SMTP…
+sudo bash deploy/install.sh        # builds, installs the systemd unit, starts ENKI
+```
+
+Add `deploy/Caddyfile` to `/etc/caddy/Caddyfile` (next to your other sites) and reload Caddy.
+Point the DNS record of your ENKI domain to the VPS. Configuration reference: [`.env.example`](.env.example).
+
+## Design
+
+Ancient tech: hammered gold on lapis night (dark), lapis ink on clay tablet (light).
+Cinzel for display, Inter for text, JetBrains Mono for code. No green anywhere: success is lapis blue,
+partial is amber, failure is carnelian. Tokens live in [`web/src/styles/tokens.css`](web/src/styles/tokens.css).
+
+## Assignments and GitHub
+
+ENKI acts on the organization through its own **GitHub App** (no personal token): short-lived installation tokens,
+least privilege, every action signed by the app. The same app powers **Sign in with GitHub**: GitHub proves the
+person's identity and ENKI matches it to the account whose GitHub username an admin entered (then remembers the
+numeric GitHub id, so a later rename on GitHub keeps working). Unknown GitHub users cannot get in.
+
+Life of an assignment:
+
+1. **Draft** — title, slug, Markdown instructions, opening date, deadline, student groups, optional template repository.
+   Nothing reaches GitHub or students.
+2. **Publish** — ENKI creates the secret team `AI-ENKI-<slug>` and adds the staff with a GitHub username whose
+   staff groups cover those promotions.
+3. **Opening** (immediately, or at the opening date) — for every student of the groups: a private repository
+   `AI-ENKI-<slug>-<firstname.lastname>` (empty with a README, or generated from the template), attached to the team,
+   and an invitation with **write** access to that student only. Students see the assignment, a link to accept the
+   invitation and the clone command.
+4. **Deadline** — every student's access switches to **read-only** (pending invitations too). Moving the deadline later
+   gives write access back; *Lock now* / *Unlock* do it by hand.
+
+Students who join a promotion later, or whose GitHub username is filled in later, get their repository automatically.
+
+How it works: requests never call GitHub. They write tasks into a durable queue (`gh_tasks`); a single background
+worker runs them in order (GitHub asks integrations to create content serially), retries network errors, 5xx and
+rate limits with backoff, and records permanent failures (unknown GitHub user, missing template…) on the repository
+row, where staff see them and can *Retry*. A reconciliation pass every minute creates what is missing, applies the
+deadline lock and notices accepted invitations. Restarting ENKI loses nothing.
+
+### GitHub App setup
+
+The **Integrations** page shows the live status and this guide with the exact URLs to paste.
+
+1. Organization settings → Developer settings → GitHub Apps → **New GitHub App**.
+   Homepage `https://enki.example.com`, callback URL `https://enki.example.com/api/auth/github/callback`,
+   webhook inactive, installable **only on this account**.
+2. Permissions (everything else *No access*):
+   - Repository → **Administration**: read & write (create repositories, collaborators and their access)
+   - Repository → **Contents**: read & write (template generation, exam submissions later)
+   - Repository → **Metadata**: read-only
+   - Organization → **Members**: read & write (assignment teams)
+3. Generate a **private key** and a **client secret**; install the app on the organization (all repositories).
+4. On the server: `sudo install -o enki -g enki -m 600 <key>.pem /opt/enki/data/github-app.pem`, fill the
+   `ENKI_GITHUB_*` variables in `/opt/enki/.env`, `sudo systemctl restart enki`.
+5. Organization → Member privileges: base permission **No permission**; members cannot create repositories.
+
+## Roadmap notes
+
+### Agora integration (planned)
+
+Agora gets a *publish to students* switch per run and per schedule. When such a build ends, Agora sends a signed
+(HMAC) webhook to ENKI with the score, failed tests by section, coding-style counts and commit. ENKI maps the repository
+name back to the student and assignment. Students see the summary; the full log only if the job allows it.
+
+### Live exams (planned)
+
+Full screen required; every focus loss, tab switch, paste and disconnection is timestamped and flagged.
+Work happens in an in-browser editor with autosave; at the end ENKI freezes it and pushes it to the student's
+exam repository, so Agora grades it like any assignment.
