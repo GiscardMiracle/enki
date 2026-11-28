@@ -27,3 +27,9 @@ data/
 
 # Local working files
 Screenshot_*.png
+
+# Local notes and secrets never committed
+infos-to-delete
+enki-rules.txt
+Enki_*.png
+*.private-key.pem
