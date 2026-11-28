@@ -13,6 +13,7 @@ tests run on <a href="#agora-integration-planned">Agora</a>, results and defense
 | Accounts (one by one, CSV import with preview), invitations, password reset | ✅ done |
 | Groups (student promotions, staff groups with permissions and scope), RBAC | ✅ done |
 | Owner account, "no group yet" screen, light/dark themes | ✅ done |
+| Staff dashboard: deadlines, items needing attention, latest test runs, defenses, exams, activity | ✅ done |
 | GitHub App: sign-in with GitHub, one secret team + one repo per student per assignment | ✅ done |
 | Assignments (Markdown instructions, opening date, deadline, automatic read-only lock) | ✅ done |
 | Defenses: rubric, slots, grading, feedback published on demand | ✅ done |

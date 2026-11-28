@@ -156,3 +156,25 @@
 .exam-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--ink); border-color: var(--line); }
 .exam-code { flex: 1; resize: none; border: 0; outline: none; padding: 16px 18px; background: var(--surface); color: var(--ink); font: 13.5px/1.6 var(--font-mono); tab-size: 4; white-space: pre; }
 @media (max-width: 900px) { .exam-body { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } .exam-subject { border-right: 0; border-bottom: 1px solid var(--line); } }
+
+/* ---------- dashboard ---------- */
+.stat-link { color: inherit; transition: transform .25s var(--ease), border-color .25s; }
+.stat-link:hover { color: inherit; transform: translateY(-2px); border-color: var(--line-strong); }
+.dash { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); align-items: start; }
+@media (max-width: 480px) { .dash { grid-template-columns: 1fr; } }
+.panel { overflow: hidden; }
+.panel-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
+.panel-head h3 { font-size: 14.5px; }
+.panel-head a { display: inline-flex; align-items: center; gap: 4px; }
+.panel-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 10%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 22%, transparent); }
+.panel-icon.small-icon { width: 24px; height: 24px; }
+.panel-body { padding: 0 8px 10px; }
+.panel-quiet { padding: 6px 10px 10px; display: flex; align-items: center; gap: 6px; }
+.dash-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; color: inherit; transition: background .15s; }
+a.dash-row:hover { background: color-mix(in srgb, var(--gold) 6%, transparent); color: inherit; }
+.dash-row b { font-weight: 600; font-size: 13.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timeline { list-style: none; margin: 0; padding: 0 10px 4px 22px; position: relative; display: grid; gap: 10px; }
+.timeline::before { content: ""; position: absolute; left: 13px; top: 6px; bottom: 6px; width: 1px; background: var(--line-strong); }
+.timeline li { display: flex; justify-content: space-between; gap: 12px; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: -12px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--surface); }
