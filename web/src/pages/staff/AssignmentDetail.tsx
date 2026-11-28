@@ -187,32 +187,31 @@ export default function AssignmentDetail() {
   );
 }
 
-/** Deleting is final: repositories on GitHub are only deleted when asked, and then the slug must be typed. */
+/** Deleting is final and, unless asked otherwise, also removes the repositories and the team on GitHub: the slug must be typed. */
 function DeleteAssignment({ a, onClose, onDone }: { a: Detail; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
-  const created = a.repos.filter((r) => r.url).length;
-  const [github, setGithub] = useState(false);
+  const onGithub = a.status !== "draft" || a.repos.length > 0 || !!a.team_slug;
+  const [keep, setKeep] = useState(false);
   const [typed, setTyped] = useState("");
-  const draft = a.status === "draft" && !created;
+  const n = a.repos.length;
   return (
-    <Confirm title={draft ? "Delete this draft?" : `Delete ${a.title}?`} action="Delete for good" danger onClose={onClose}
-      disabled={github && typed.trim() !== a.slug}
-      body={draft ? "Nothing was created on GitHub yet." : (
+    <Confirm title={onGithub ? `Delete ${a.title}?` : "Delete this draft?"} action="Delete for good" danger onClose={onClose}
+      disabled={onGithub && typed.trim() !== a.slug}
+      body={!onGithub ? "Nothing was created on GitHub yet." : (
         <div className="stack-s">
-          <p>The assignment, its repository list, its defense (slots, grades) and its test results are removed from ENKI. This cannot be undone.</p>
-          {created > 0 && (
-            <label className="check"><input type="checkbox" checked={github} onChange={(e) => setGithub(e.target.checked)} />
-              Also delete {created === 1 ? "its GitHub repository" : `its ${created} GitHub repositories`} and its team, with the students' code</label>
-          )}
-          {github && (
-            <label className="field"><span>Type <span className="mono" style={{ textTransform: "none", letterSpacing: 0 }}>{a.slug}</span> to confirm</span>
-              <input className="input input-mono" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
-          )}
-          {created > 0 && !github && <p className="small">The repositories stay on GitHub, in the organization.</p>}
+          <p>
+            The assignment, its defense (slots, grades) and its test results are removed from ENKI
+            {keep ? "." : <>, and on GitHub {n > 0 && <><b>{n === 1 ? "its repository" : `its ${n} repositories`}</b>, with the students' code, and </>}its team <span className="mono" style={{ whiteSpace: "nowrap" }}>{a.team_slug ?? `${a.prefix}-${a.slug}`}</span>.</>}
+            {" "}This cannot be undone.
+          </p>
+          <label className="check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+            Keep the repositories and the team on GitHub</label>
+          <label className="field"><span>Type <span className="mono" style={{ textTransform: "none", letterSpacing: 0 }}>{a.slug}</span> to confirm</span>
+            <input className="input input-mono" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
         </div>
       )}
-      onConfirm={() => api.del<{ github_deleted: number }>(`/api/assignments/${a.id}${github ? "?github_too=true" : ""}`).then((r) => {
-        toast(r.github_deleted ? `Deleted · ${r.github_deleted} GitHub repositories are being removed` : "Assignment deleted", "ok");
+      onConfirm={() => api.del<{ github_deleted: number }>(`/api/assignments/${a.id}${keep ? "?keep_github=true" : ""}`).then((r) => {
+        toast(keep || !onGithub ? "Assignment deleted" : `Deleted · ${r.github_deleted} GitHub repositor${r.github_deleted === 1 ? "y is" : "ies are"} being removed`, "ok");
         onDone();
       }, (e) => toast(errorText(e), "ko"))} />
   );
