@@ -57,6 +57,8 @@
 .crumbs b { color: var(--ink); font-weight: 600; }
 .menu-btn { display: none; }
 .page { padding: 10px 36px 64px; max-width: 1280px; }
+/* The dashboard uses wide screens instead of leaving an empty strip on the right. */
+.page-wide { max-width: 1640px; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 18px 0 28px; }
 .page-head .grow > .eyebrow { margin-bottom: 8px; }
 .page-head h1 { font: 600 34px/1.1 var(--font-display); letter-spacing: .06em; }
@@ -69,7 +71,9 @@
 .search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--mute); }
 .search .input { padding-left: 36px; height: 36px; }
 
-.stats { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 28px; }
+.stats { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 28px; }
+@media (max-width: 1100px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .stats { grid-template-columns: 1fr; } }
 .stat { padding: 20px 22px; overflow: hidden; }
 .stat .label { display: flex; gap: 8px; align-items: center; }
 .stat .label svg { width: 15px; height: 15px; color: var(--gold); }
@@ -160,8 +164,18 @@
 /* ---------- dashboard ---------- */
 .stat-link { color: inherit; transition: transform .25s var(--ease), border-color .25s; }
 .stat-link:hover { color: inherit; transform: translateY(-2px); border-color: var(--line-strong); }
-.dash { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); align-items: start; }
-@media (max-width: 480px) { .dash { grid-template-columns: 1fr; } }
+/* Main column (what is happening) + side column (what to act on, what happened). Each column stacks its own panels,
+   so panels of different heights never leave holes. */
+.dash { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); align-items: start; }
+.dash-col { display: grid; gap: 18px; min-width: 0; }
+.dash-pair { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+/* One column: the columns dissolve so the panels can be reordered, what needs attention first. */
+@media (max-width: 1180px) {
+  .dash { grid-template-columns: 1fr; }
+  .dash-col { display: contents; }
+  .dash-urgent { order: -1; }
+}
+@media (max-width: 720px) { .dash-pair { grid-template-columns: 1fr; } }
 .panel { overflow: hidden; }
 .panel-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; }
 .panel-head h3 { font-size: 14.5px; }
@@ -176,5 +190,7 @@ a.dash-row:hover { background: color-mix(in srgb, var(--gold) 6%, transparent); 
 .dash-row b { font-weight: 600; font-size: 13.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timeline { list-style: none; margin: 0; padding: 0 10px 4px 22px; position: relative; display: grid; gap: 10px; }
 .timeline::before { content: ""; position: absolute; left: 13px; top: 6px; bottom: 6px; width: 1px; background: var(--line-strong); }
-.timeline li { display: flex; justify-content: space-between; gap: 12px; position: relative; }
+.timeline li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; position: relative; }
+.timeline li > :first-child { min-width: 0; }
+.timeline li > :last-child { white-space: nowrap; flex: none; }
 .timeline li::before { content: ""; position: absolute; left: -12px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--surface); }

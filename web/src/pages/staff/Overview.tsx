@@ -22,9 +22,9 @@ function greeting() {
   return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-function Panel({ icon, title, to, children }: { icon: IconName; title: string; to?: string; children: ReactNode }) {
+function Panel({ icon, title, to, urgent, children }: { icon: IconName; title: string; to?: string; urgent?: boolean; children: ReactNode }) {
   return (
-    <section className="card panel">
+    <section className={`card panel ${urgent ? "dash-urgent" : ""}`}>
       <header className="panel-head">
         <span className="panel-icon"><Icon name={icon} size={15} /></span>
         <h3>{title}</h3>
@@ -66,7 +66,7 @@ export default function Overview() {
   ].filter(Boolean) as [IconName, string, string?][]);
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <div className="page-head">
         <div className="grow">
           <div className="eyebrow">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
@@ -92,82 +92,83 @@ export default function Overview() {
 
       {o && (
         <div className="dash">
-          <Panel icon="hourglass" title="Upcoming deadlines" to="/assignments">
-            {!o.deadlines.length ? <Quiet>No published assignment is running.</Quiet> : o.deadlines.map((d) => (
-              <Link key={d.id} to={`/assignments/${d.id}`} className="dash-row">
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <b>{d.title}</b>
-                  <div className="progress" style={{ marginTop: 8 }} title={`${d.joined} of ${d.students} students joined their repository`}>
-                    <span style={{ width: `${d.students ? (d.joined / d.students) * 100 : 0}%`, background: "var(--ok)" }} />
-                  </div>
-                  <span className="mute small">{d.joined}/{d.students} joined · {fullDate(d.due_at)}</span>
-                </div>
-                <Countdown due={d.due_at} locked={!!d.locked_at} />
-              </Link>
-            ))}
-          </Panel>
-
-          <Panel icon="alert" title="Needs attention">
-            {!alerts.length ? <Quiet><Icon name="check" size={14} /> Everything is in order.</Quiet> : alerts.map(([icon, text, to]) => {
-              const row = <><span className="panel-icon small-icon"><Icon name={icon} size={14} /></span><span className="grow">{text}</span>{to && <Icon name="chevronRight" size={14} />}</>;
-              return to ? <Link key={text} to={to} className="dash-row">{row}</Link> : <div key={text} className="dash-row">{row}</div>;
-            })}
-          </Panel>
-
-          <Panel icon="sparkle" title="Latest test runs">
-            {!o.tests.length ? <Quiet>Results published from Agora appear here.</Quiet> : o.tests.map((t) => (
-              <Link key={t.id} to={`/assignments/${t.assignment_id}`} className="dash-row">
-                <Avatar first={t.first_name} last={t.last_name} github={t.github_login} size={28} />
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <b>{t.first_name} {t.last_name}</b>
-                  <div className="mute small">{t.title} · {ago(t.finished_at)}</div>
-                </div>
-                <span className={`badge ${scoreTone(t.status, t.score)}`}>{t.score ?? t.status}</span>
-              </Link>
-            ))}
-          </Panel>
-
-          <Panel icon="star" title="Defenses">
-            {!o.defenses.length ? <Quiet>No defense to run or grade.</Quiet> : o.defenses.map((d) => (
-              <Link key={d.assignment_id} to={`/assignments/${d.assignment_id}`} className="dash-row">
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <b>{d.title}</b>
-                  <div className="mute small">{d.next_at * 1000 > Date.now() ? `starts ${fullDate(d.next_at)}` : `started ${ago(d.next_at)}`} · {d.slots} slots</div>
-                </div>
-                {d.to_grade ? <span className="badge badge-warn">{d.to_grade} to grade</span>
-                  : d.published_at ? <span className="badge badge-gold">published</span> : <span className="badge badge-ok">graded</span>}
-              </Link>
-            ))}
-          </Panel>
-
-          <Panel icon="hourglass" title="Live exams" to="/exams">
-            {!o.exams.length ? <Quiet>No exam scheduled.</Quiet> : o.exams.map((e) => {
-              const live = e.opens_at * 1000 <= Date.now() && e.closes_at * 1000 > Date.now();
-              return (
-                <Link key={e.id} to={`/exams/${e.id}`} className="dash-row">
+          <div className="dash-col">
+            <Panel icon="hourglass" title="Upcoming deadlines" to="/assignments">
+              {!o.deadlines.length ? <Quiet>No published assignment is running.</Quiet> : o.deadlines.map((d) => (
+                <Link key={d.id} to={`/assignments/${d.id}`} className="dash-row">
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <b>{e.title}</b>
-                    <div className="mute small">{live ? `${e.started} started` : `opens ${fullDate(e.opens_at)}`} · {e.minutes} min</div>
+                    <b>{d.title}</b>
+                    <div className="progress" style={{ marginTop: 8 }} title={`${d.joined} of ${d.students} students joined their repository`}>
+                      <span style={{ width: `${d.students ? (d.joined / d.students) * 100 : 0}%`, background: "var(--ok)" }} />
+                    </div>
+                    <span className="mute small">{d.joined}/{d.students} joined · {fullDate(d.due_at)}</span>
                   </div>
-                  {live ? <span className="badge badge-ko badge-dot">live</span> : <span className="badge badge-lapis">upcoming</span>}
-                  {e.flagged > 0 && <span className="badge badge-ko">{e.flagged} flagged</span>}
+                  <Countdown due={d.due_at} locked={!!d.locked_at} />
                 </Link>
-              );
-            })}
-          </Panel>
-
-          {o.activity.length > 0 && (
-            <Panel icon="scroll" title="Recent activity">
-              <ol className="timeline">
-                {o.activity.map((x, i) => (
-                  <li key={i}>
-                    <span className="small"><b>{x.first_name ? `${x.first_name} ${x.last_name}` : "ENKI"}</b> {x.verb} <span className="mono">{x.target}</span></span>
-                    <span className="mute small">{ago(x.at)}</span>
-                  </li>
-                ))}
-              </ol>
+              ))}
             </Panel>
-          )}
+            <Panel icon="sparkle" title="Latest test runs">
+              {!o.tests.length ? <Quiet>Results published from Agora appear here.</Quiet> : o.tests.map((t) => (
+                <Link key={t.id} to={`/assignments/${t.assignment_id}`} className="dash-row">
+                  <Avatar first={t.first_name} last={t.last_name} github={t.github_login} size={28} />
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <b>{t.first_name} {t.last_name}</b>
+                    <div className="mute small">{t.title} · {ago(t.finished_at)}</div>
+                  </div>
+                  <span className={`badge ${scoreTone(t.status, t.score)}`}>{t.score ?? t.status}</span>
+                </Link>
+              ))}
+            </Panel>
+            <div className="dash-pair">
+              <Panel icon="star" title="Defenses">
+                {!o.defenses.length ? <Quiet>No defense to run or grade.</Quiet> : o.defenses.map((d) => (
+                  <Link key={d.assignment_id} to={`/assignments/${d.assignment_id}`} className="dash-row">
+                    <div className="grow" style={{ minWidth: 0 }}>
+                      <b>{d.title}</b>
+                      <div className="mute small">{d.next_at * 1000 > Date.now() ? `starts ${fullDate(d.next_at)}` : `started ${ago(d.next_at)}`} · {d.slots} slots</div>
+                    </div>
+                    {d.to_grade ? <span className="badge badge-warn">{d.to_grade} to grade</span>
+                      : d.published_at ? <span className="badge badge-gold">published</span> : <span className="badge badge-ok">graded</span>}
+                  </Link>
+                ))}
+              </Panel>
+              <Panel icon="hourglass" title="Live exams" to="/exams">
+                {!o.exams.length ? <Quiet>No exam scheduled.</Quiet> : o.exams.map((e) => {
+                  const live = e.opens_at * 1000 <= Date.now() && e.closes_at * 1000 > Date.now();
+                  return (
+                    <Link key={e.id} to={`/exams/${e.id}`} className="dash-row">
+                      <div className="grow" style={{ minWidth: 0 }}>
+                        <b>{e.title}</b>
+                        <div className="mute small">{live ? `${e.started} started` : `opens ${fullDate(e.opens_at)}`} · {e.minutes} min</div>
+                      </div>
+                      {live ? <span className="badge badge-ko badge-dot">live</span> : <span className="badge badge-lapis">upcoming</span>}
+                      {e.flagged > 0 && <span className="badge badge-ko">{e.flagged} flagged</span>}
+                    </Link>
+                  );
+                })}
+              </Panel>
+            </div>
+          </div>
+          <div className="dash-col">
+            <Panel icon="alert" title="Needs attention" urgent={alerts.length > 0}>
+              {!alerts.length ? <Quiet><Icon name="check" size={14} /> Everything is in order.</Quiet> : alerts.map(([icon, text, to]) => {
+                const row = <><span className="panel-icon small-icon"><Icon name={icon} size={14} /></span><span className="grow">{text}</span>{to && <Icon name="chevronRight" size={14} />}</>;
+                return to ? <Link key={text} to={to} className="dash-row">{row}</Link> : <div key={text} className="dash-row">{row}</div>;
+              })}
+            </Panel>
+            {o.activity.length > 0 && (
+              <Panel icon="scroll" title="Recent activity">
+                <ol className="timeline">
+                  {o.activity.map((x, i) => (
+                    <li key={i}>
+                      <span className="small"><b>{x.first_name ? `${x.first_name} ${x.last_name}` : "ENKI"}</b> {x.verb} <span className="mono">{x.target}</span></span>
+                      <span className="mute small">{ago(x.at)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </Panel>
+            )}
+          </div>
         </div>
       )}
     </div>
