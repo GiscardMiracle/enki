@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, config, db, owner, tasks
-from .api import assignments, groups, integrations, users
+from .api import assignments, defenses, groups, integrations, users
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -63,6 +63,8 @@ app.include_router(users.router)
 app.include_router(groups.router)
 app.include_router(assignments.router)
 app.include_router(assignments.student_router)
+app.include_router(defenses.router)
+app.include_router(defenses.student_router)
 app.include_router(integrations.router)
 
 
