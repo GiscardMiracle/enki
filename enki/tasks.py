@@ -8,8 +8,13 @@ reconcile(assignment) is idempotent and decides what should exist:
 - the assignment's secret team (staff members with a GitHub username),
 - one private repository per student of its groups, once the assignment has started,
 - read-only access for every student once the deadline is past (when lock_at_due is set).
+
+reconcile_exams() does the same for live exams: a session whose time is over is closed by the server, and every
+submitted session is pushed (one commit) to its own private repository AI-ENKI-<exam>-<username>, attached to the
+exam's secret team, so Agora tests exams like assignments. Students get no access to these repositories.
 """
 import asyncio
+import json
 import logging
 
 from . import config, db, github
@@ -20,6 +25,7 @@ POLL = 2            # seconds between queue polls when idle
 RECONCILE_EVERY = 60
 MAX_ATTEMPTS = 6
 CHECK_INVITES_EVERY = 10 * 60
+EXAM_GRACE = 30     # seconds of network slack accepted on an exam's last save
 
 
 def team_name(slug: str) -> str:
@@ -32,17 +38,27 @@ def repo_name(slug: str, username: str) -> str:
 
 # ---------------- queue ----------------
 
-def enqueue(c: db.Conn, kind: str, assignment_id: int | None = None, repo_id: int | None = None, delay: float = 0) -> None:
+def enqueue(c: db.Conn, kind: str, assignment_id: int | None = None, repo_id: int | None = None, delay: float = 0,
+            exam_id: int | None = None, session_id: int | None = None) -> None:
     """Adds a task unless the same one is already waiting."""
     dup = db.row(
-        c, "SELECT id FROM gh_tasks WHERE status='queued' AND kind=? AND assignment_id IS ? AND repo_id IS ?",
-        kind, assignment_id, repo_id,
+        c, "SELECT id FROM gh_tasks WHERE status='queued' AND kind=? AND assignment_id IS ? AND repo_id IS ? "
+           "AND exam_id IS ? AND session_id IS ?",
+        kind, assignment_id, repo_id, exam_id, session_id,
     )
     if not dup:
         c.execute(
-            "INSERT INTO gh_tasks (kind, assignment_id, repo_id, run_after, created_at) VALUES (?, ?, ?, ?, ?)",
-            kind, assignment_id, repo_id, db.now() + delay, db.now(),
+            "INSERT INTO gh_tasks (kind, assignment_id, repo_id, exam_id, session_id, run_after, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            kind, assignment_id, repo_id, exam_id, session_id, db.now() + delay, db.now(),
         )
+
+
+def slug_taken(c: db.Conn, slug: str, table: str, own_id: int | None = None) -> bool:
+    """Assignments and exams share the repository namespace AI-ENKI-<slug>-<username>."""
+    assert table in ("assignments", "exams")
+    r = db.row(c, f"SELECT id FROM {table} WHERE slug=?", slug)
+    return bool(r and r["id"] != own_id)
 
 
 def enqueue_deletion(c: db.Conn, kind: str, target: str) -> None:
@@ -63,9 +79,12 @@ def _students(c: db.Conn, assignment_id: int) -> list[dict]:
     )
 
 
-def team_staff(c: db.Conn, assignment_id: int) -> list[str]:
-    """GitHub usernames of the staff working on this assignment's groups (and the owner)."""
-    groups = [r["group_id"] for r in db.rows(c, "SELECT group_id FROM assignment_groups WHERE assignment_id=?", assignment_id)]
+def team_staff(c: db.Conn, assignment_id: int | None = None, exam_id: int | None = None) -> list[str]:
+    """GitHub usernames of the staff working on this assignment's (or exam's) groups, and the owner."""
+    if exam_id is not None:
+        groups = [r["group_id"] for r in db.rows(c, "SELECT group_id FROM exam_groups WHERE exam_id=?", exam_id)]
+    else:
+        groups = [r["group_id"] for r in db.rows(c, "SELECT group_id FROM assignment_groups WHERE assignment_id=?", assignment_id)]
     marks = ",".join("?" * len(groups)) or "NULL"
     rows = db.rows(
         c,
@@ -113,10 +132,36 @@ def reconcile(c: db.Conn, assignment_id: int, now: float | None = None) -> None:
             enqueue(c, "lock", assignment_id, r["id"])
 
 
+def queue_exam_push(c: db.Conn, session_id: int) -> None:
+    """Marks a submitted exam session to be pushed to its repository (and the exam's team to be created)."""
+    s = db.row(c, "SELECT s.id, s.exam_id, s.repo_name, u.username, e.slug, e.team_slug FROM exam_sessions s "
+                  "JOIN users u ON u.id=s.user_id JOIN exams e ON e.id=s.exam_id WHERE s.id=?", session_id)
+    if not s:
+        return
+    name = s["repo_name"] or repo_name(s["slug"], s["username"])
+    c.execute("UPDATE exam_sessions SET repo_name=?, repo_state='queued', repo_error=NULL WHERE id=?", name, session_id)
+    if s["team_slug"] is None:
+        enqueue(c, "exam-team", exam_id=s["exam_id"])
+    enqueue(c, "exam-push", exam_id=s["exam_id"], session_id=session_id)
+
+
+def reconcile_exams(c: db.Conn, now: float | None = None) -> None:
+    now = db.now() if now is None else now
+    # Time is over but the browser never submitted (closed, crashed, offline): the last save is the submission.
+    for s in db.rows(c, "SELECT id, ends_at FROM exam_sessions WHERE submitted_at IS NULL AND ends_at < ?", now - EXAM_GRACE):
+        c.execute("UPDATE exam_sessions SET submitted_at=? WHERE id=?", s["ends_at"], s["id"])
+        c.execute("INSERT INTO exam_events (session_id, at, kind, detail) VALUES (?, ?, 'auto-submit', 'closed by the server')",
+                  s["id"], now)
+    for s in db.rows(c, "SELECT s.id FROM exam_sessions s JOIN exams e ON e.id=s.exam_id "
+                        "WHERE e.status='published' AND s.submitted_at IS NOT NULL AND s.repo_state IS NULL"):
+        queue_exam_push(c, s["id"])
+
+
 def reconcile_all(now: float | None = None) -> None:
     with db.tx() as c:
         for a in db.rows(c, "SELECT id FROM assignments WHERE status='published'"):
             reconcile(c, a["id"], now)
+        reconcile_exams(c, now)
 
 
 # ---------------- execution ----------------
@@ -137,6 +182,9 @@ def run(task: dict) -> None:
         return
     if task["kind"] == "delete-team":
         gh.delete_team(task["target"])
+        return
+    if task["kind"] in ("exam-team", "exam-push"):
+        _run_exam(gh, task)
         return
     with db.read() as c:
         a = db.row(c, "SELECT * FROM assignments WHERE id=?", task["assignment_id"]) if task["assignment_id"] else None
@@ -189,6 +237,37 @@ def run(task: dict) -> None:
         raise Permanent(f"unknown task kind {kind!r}")
 
 
+def _run_exam(gh, task: dict) -> None:
+    with db.read() as c:
+        e = db.row(c, "SELECT * FROM exams WHERE id=?", task["exam_id"])
+        s = db.row(c, "SELECT s.*, u.username FROM exam_sessions s JOIN users u ON u.id=s.user_id WHERE s.id=?",
+                   task["session_id"]) if task["session_id"] else None
+        staff = team_staff(c, exam_id=e["id"]) if e and task["kind"] == "exam-team" else []
+        pushed = db.rows(c, "SELECT repo_name FROM exam_sessions WHERE exam_id=? AND repo_state='pushed'", e["id"]) if e else []
+    if e is None or (task["session_id"] and s is None):
+        return  # deleted meanwhile
+    if task["kind"] == "exam-team":
+        slug = gh.ensure_team(team_name(e["slug"]), f"ENKI · exam · {e['title']}")
+        with db.tx() as c:
+            c.execute("UPDATE exams SET team_slug=? WHERE id=?", slug, e["id"])
+        for login in staff:
+            gh.set_team_member(slug, login)
+        for r in pushed:
+            gh.add_team_repo(slug, r["repo_name"])
+        return
+    if not e["team_slug"]:
+        raise RuntimeError("waiting for the exam team")
+    files = json.loads(s["files"])
+    if not any(p.lower() == "readme.md" for p in files):
+        files["README.md"] = f"# {e['title']}\n\nExam submission of {s['username']}, written on ENKI.\n"
+    info = gh.create_repo(s["repo_name"], f"Exam · {e['title']} · {s['username']}")
+    gh.add_team_repo(e["team_slug"], s["repo_name"])
+    sha = gh.push_files(s["repo_name"], files, f"Exam submission of {s['username']}")
+    with db.tx() as c:
+        c.execute("UPDATE exam_sessions SET repo_state='pushed', repo_error=NULL, repo_url=COALESCE(?, repo_url), "
+                  "commit_sha=?, pushed_at=? WHERE id=?", info.get("html_url"), sha, db.now(), s["id"])
+
+
 def _set_repo(repo_id: int, state: str, error: str | None, url: str | None = None) -> None:
     with db.tx() as c:
         c.execute(
@@ -219,6 +298,8 @@ def _finish(t: dict, error: Exception | None) -> None:
             c.execute("UPDATE gh_tasks SET status='failed', error=?, finished_at=? WHERE id=?", msg, db.now(), t["id"])
             if t["repo_id"]:
                 c.execute("UPDATE repos SET state='error', error=?, updated_at=? WHERE id=?", msg, db.now(), t["repo_id"])
+            if t["session_id"]:
+                c.execute("UPDATE exam_sessions SET repo_state='error', repo_error=? WHERE id=?", msg, t["session_id"])
         else:
             backoff = min(30 * 2 ** (t["attempts"] - 1), 1800)
             c.execute("UPDATE gh_tasks SET status='queued', error=?, run_after=? WHERE id=?", msg, db.now() + backoff, t["id"])

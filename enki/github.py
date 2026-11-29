@@ -222,6 +222,25 @@ class GitHub:
         if r.status_code != 404:
             self._check(r)
 
+    def push_files(self, repo: str, files: dict[str, str], message: str) -> str:
+        """Replaces the content of the default branch with `files` in one commit. Returns the commit sha."""
+        info = self.repo(repo)
+        if info is None:
+            raise GitHubError(f"GitHub 404: repository {repo} not found", 404)
+        branch = info.get("default_branch") or "main"
+        base = f"/repos/{self.org}/{repo}/git"
+        r = self.request("GET", f"{base}/ref/heads/{quote(branch)}")
+        if r.status_code in (404, 409):  # just created: the first commit is not visible yet
+            raise GitHubError(f"GitHub {r.status_code}: branch {branch} not ready yet", 503)
+        self._check(r)
+        parent = r.json()["object"]["sha"]
+        tree = self._ok("POST", f"{base}/trees", json={"tree": [
+            {"path": path, "mode": "100644", "type": "blob", "content": content} for path, content in sorted(files.items())
+        ]}).json()["sha"]
+        commit = self._ok("POST", f"{base}/commits", json={"message": message, "tree": tree, "parents": [parent]}).json()["sha"]
+        self._ok("PATCH", f"{base}/refs/heads/{quote(branch)}", json={"sha": commit, "force": True})
+        return commit
+
     def set_collaborator(self, repo: str, login: str, permission: str) -> Invite:
         """Gives `permission` (push / pull) to the user; updates a pending invitation if there is one."""
         r = self._ok("PUT", f"/repos/{self.org}/{repo}/collaborators/{quote(login)}", json={"permission": permission})

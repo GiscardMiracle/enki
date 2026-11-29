@@ -56,6 +56,13 @@ class FakeGitHub:
                                      "html_url": f"https://github.com/{self.org}/{name}"})
         return self.repos[name]
 
+    def push_files(self, repo, files, message):
+        self._maybe_fail(f"push {repo}")
+        r = self.repos[repo]
+        r["files"] = dict(files)
+        r.setdefault("commits", []).append(message)
+        return f"sha{len(r['commits'])}"
+
     def set_collaborator(self, repo, login, permission):
         self._maybe_fail(f"collab {repo} {login} {permission}")
         if login in self.unknown_users:

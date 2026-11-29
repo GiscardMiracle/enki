@@ -115,8 +115,11 @@ CREATE TABLE IF NOT EXISTS repos (
 CREATE TABLE IF NOT EXISTS gh_tasks (
     id            INTEGER PRIMARY KEY,
     kind          TEXT NOT NULL,           -- team | repo | lock | unlock | check | delete-repo | delete-team
+                                           -- | exam-team | exam-push
     assignment_id INTEGER REFERENCES assignments(id) ON DELETE CASCADE,
     repo_id       INTEGER REFERENCES repos(id) ON DELETE CASCADE,
+    exam_id       INTEGER REFERENCES exams(id) ON DELETE CASCADE,
+    session_id    INTEGER REFERENCES exam_sessions(id) ON DELETE CASCADE,
     target        TEXT,                    -- repository or team name, for deletions (the rows are gone by then)
     status        TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'running', 'done', 'failed')),
     attempts      INTEGER NOT NULL DEFAULT 0,
@@ -152,10 +155,11 @@ CREATE TABLE IF NOT EXISTS defense_slots (
     UNIQUE (assignment_id, user_id)
 );
 
--- Test results pushed by Agora (signed webhook), attached to a student repository.
+-- Test results pushed by Agora (signed webhook), attached to an assignment repository or an exam submission.
 CREATE TABLE IF NOT EXISTS test_results (
     id          INTEGER PRIMARY KEY,
-    repo_id     INTEGER NOT NULL REFERENCES repos(id) ON DELETE CASCADE,
+    repo_id     INTEGER REFERENCES repos(id) ON DELETE CASCADE,
+    session_id  INTEGER REFERENCES exam_sessions(id) ON DELETE CASCADE,
     source_id   TEXT NOT NULL UNIQUE,           -- "<agora host>:<build id>", makes deliveries idempotent
     job         TEXT NOT NULL DEFAULT '',
     status      TEXT NOT NULL,                  -- success | failed | timeout | error
@@ -180,6 +184,7 @@ CREATE TABLE IF NOT EXISTS exams (
     closes_at    REAL NOT NULL,                      -- nobody can start or save after this
     minutes      INTEGER NOT NULL,                   -- time allowed once started
     status       TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+    team_slug    TEXT,                               -- the exam's secret GitHub team (submissions)
     created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at   REAL NOT NULL
 );
@@ -201,6 +206,13 @@ CREATE TABLE IF NOT EXISTS exam_sessions (
     saved_at     REAL,
     flags        INTEGER NOT NULL DEFAULT 0,
     last_seen    REAL,
+    -- The submission pushed to AI-ENKI-<exam>-<username> for Agora. repo_state: queued | pushed | error.
+    repo_name    TEXT,                               -- unique (index created in _migrate)
+    repo_state   TEXT,
+    repo_url     TEXT,
+    repo_error   TEXT,
+    commit_sha   TEXT,
+    pushed_at    REAL,
     UNIQUE (exam_id, user_id)
 );
 
@@ -280,11 +292,37 @@ def init() -> None:
         conn.close()
 
 
+ADDED_COLUMNS = {
+    "gh_tasks": ["target TEXT", "exam_id INTEGER REFERENCES exams(id) ON DELETE CASCADE",
+                 "session_id INTEGER REFERENCES exam_sessions(id) ON DELETE CASCADE"],
+    "exams": ["team_slug TEXT"],
+    "exam_sessions": ["repo_name TEXT", "repo_state TEXT", "repo_url TEXT", "repo_error TEXT", "commit_sha TEXT",
+                      "pushed_at REAL"],
+}
+
+
 def _migrate(conn: sqlite3.Connection) -> None:
-    """Columns added after the first release (CREATE TABLE IF NOT EXISTS leaves old tables as they are)."""
-    cols = {r[1] for r in conn.execute("PRAGMA table_info(gh_tasks)")}
-    if "target" not in cols:
-        conn.execute("ALTER TABLE gh_tasks ADD COLUMN target TEXT")
+    """Brings a database created by an earlier release up to SCHEMA (CREATE TABLE IF NOT EXISTS leaves old tables)."""
+    for table, columns in ADDED_COLUMNS.items():
+        have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        for col in columns:
+            if col.split()[0] not in have:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col}")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS exam_sessions_repo ON exam_sessions(repo_name)")
+    # test_results.repo_id became optional (exam results have a session_id instead): rebuild the table once.
+    if "session_id" not in {r[1] for r in conn.execute("PRAGMA table_info(test_results)")}:
+        conn.executescript(
+            "BEGIN;"
+            "ALTER TABLE test_results RENAME TO test_results_old;"
+            + SCHEMA[SCHEMA.index("CREATE TABLE IF NOT EXISTS test_results"):SCHEMA.index("CREATE INDEX IF NOT EXISTS test_results_repo")]
+            + "INSERT INTO test_results (id, repo_id, source_id, job, status, score, failed, style, commit_sha, log, finished_at, received_at) "
+              "SELECT id, repo_id, source_id, job, status, score, failed, style, commit_sha, log, finished_at, received_at "
+              "FROM test_results_old;"
+              "DROP TABLE test_results_old;"
+              "CREATE INDEX IF NOT EXISTS test_results_repo ON test_results(repo_id, finished_at);"
+              "COMMIT;"
+        )
+    conn.execute("CREATE INDEX IF NOT EXISTS test_results_session ON test_results(session_id, finished_at)")
 
 
 def rows(conn: Conn, sql: str, *args) -> list[dict]:
