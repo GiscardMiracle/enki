@@ -2,7 +2,7 @@
 
 <p align="center"><b>ENKI</b> — <i>Where Knowledge Becomes Skill.</i><br>
 A coding practice and assessment platform: staff publish assignments, students submit through GitHub,
-tests run on <a href="#agora-integration-planned">Agora</a>, results and defense feedback come back to each student.</p>
+tests run on <a href="#agora-results">Agora</a>, results and defense feedback come back to each student.</p>
 
 ---
 
@@ -17,9 +17,9 @@ tests run on <a href="#agora-integration-planned">Agora</a>, results and defense
 | GitHub App: sign-in with GitHub, one secret team + one repo per student per assignment | ✅ done |
 | Assignments (Markdown instructions, opening date, deadline, automatic read-only lock) | ✅ done |
 | Defenses: rubric, slots, grading, feedback published on demand | ✅ done |
-| Agora results published to students (signed webhook, Agora branch `enki-publish`) | ✅ done |
+| Agora results published to students (signed webhook) | ✅ done |
 | Live exams: full screen, server timer, autosave, focus-loss flags, proctor board, ZIP export | ✅ done |
-| Exam submissions pushed to GitHub for Agora grading | 🔜 next |
+| Exam submissions pushed to GitHub, tested by Agora, results shown to students | ✅ done |
 
 ## Stack
 
@@ -168,7 +168,7 @@ The **Integrations** page shows the live status and this guide with the exact UR
    webhook inactive, installable **only on this account**.
 2. Permissions (everything else *No access*):
    - Repository → **Administration**: read & write (create and delete repositories, collaborators and their access)
-   - Repository → **Contents**: read & write (template generation, exam submissions later)
+   - Repository → **Contents**: read & write (template generation, exam submissions)
    - Repository → **Metadata**: read-only
    - Organization → **Members**: read & write (assignment teams)
    - Organization → **Administration**: read-only, optional (lets the Integrations page verify the base permission)
@@ -176,8 +176,6 @@ The **Integrations** page shows the live status and this guide with the exact UR
 4. On the server: `sudo install -o enki -g enki -m 600 <key>.pem /opt/enki/data/github-app.pem`, fill the
    `ENKI_GITHUB_*` variables in `/opt/enki/.env`, `sudo systemctl restart enki`.
 5. Organization → Member privileges: base permission **No permission**; members cannot create repositories.
-
-## Roadmap notes
 
 ## Defenses
 
@@ -189,7 +187,7 @@ note, never anyone else's result. *Hide results* takes them back.
 
 ## Agora results
 
-Agora (branch `enki-publish`) can publish a build to ENKI: *show to students* on its run buttons and on scheduled runs.
+Agora can publish a build to ENKI: *show to students* on its run buttons and on scheduled runs.
 Once the build ends, Agora POSTs it to `/api/integrations/agora/results`, signed with the shared secret:
 
 ```
@@ -198,7 +196,7 @@ X-Enki-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>">
 ```
 
 Deliveries older than 5 minutes are refused, the same build is stored once, and the repository name
-(`AI-ENKI-<assignment>-<firstname.lastname>`) tells ENKI which student it belongs to. The student sees the score,
+(`AI-ENKI-<assignment or exam>-<firstname.lastname>`) tells ENKI which student it belongs to. The student sees the score,
 failed tests by section and coding-style counts on the assignment page; the full output only if the Agora job allows it.
 Set the same random value in `ENKI_AGORA_SECRET` (ENKI) and `AGORA_ENKI_SECRET` (Agora), and `AGORA_ENKI_URL` to ENKI's URL.
 
@@ -213,5 +211,12 @@ and the work is submitted automatically at zero. Work is saved every 5 seconds.
 Proctors follow a live board (time left, flags, last save, connection) with each student's timeline, and download every
 submission as one ZIP (`<username>/<files>`, plus `flags.csv` and each student's event log).
 
-Next step: push each submission to an `AI-ENKI-<exam>-<firstname.lastname>` repository so Agora grades exams like
-any assignment.
+A session whose time is over is closed by the server even if the browser never came back: the last save is the
+submission. Every submission is then pushed (one commit) to its own private repository
+`AI-ENKI-<exam>-<firstname.lastname>` in the exam's secret team `AI-ENKI-<exam>`, so Agora tests exams like assignments
+and the student finds the shared results on the exam page. Students get no access to these repositories, and they need
+no GitHub username. The board shows each push (link, error with *Retry*) and the latest Agora score. Exams and
+assignments share the slug namespace, since both name repositories.
+
+*Delete* on an exam (the slug must be typed once someone has started) removes it with its sessions and results, and by
+default its repositories and team on GitHub.
