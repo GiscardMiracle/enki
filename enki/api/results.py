@@ -4,7 +4,7 @@ Agora POSTs one JSON document per finished build it was told to publish, signed 
     X-Enki-Timestamp: <unix seconds>
     X-Enki-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<raw body>">
 Deliveries older than 5 minutes are refused (replays); the same build sent twice is stored once.
-The repository is found by name (AI-ENKI-<assignment>-<firstname.lastname>), from a name or any GitHub URL.
+The repository is found by name (AI-ENKI-<assignment or exam>-<firstname.lastname>), from a name or any GitHub URL.
 """
 import hashlib
 import hmac
@@ -71,12 +71,13 @@ async def receive(request: Request):
     log = ANSI_RE.sub("", data.log)[-MAX_LOG:] if data.log else None
     with db.tx() as c:
         r = db.row(c, "SELECT id FROM repos WHERE name=?", name)
-        if not r:
+        s = None if r else db.row(c, "SELECT id FROM exam_sessions WHERE repo_name=?", name)
+        if not r and not s:
             raise HTTPException(404, f"No ENKI repository named {name}.")
         c.execute(
-            "INSERT INTO test_results (repo_id, source_id, job, status, score, failed, style, commit_sha, log, finished_at, received_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_id) DO NOTHING",
-            r["id"], f"{data.source}:{data.build_id}", data.job, data.status, data.score,
+            "INSERT INTO test_results (repo_id, session_id, source_id, job, status, score, failed, style, commit_sha, log, "
+            "finished_at, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(source_id) DO NOTHING",
+            r and r["id"], s and s["id"], f"{data.source}:{data.build_id}", data.job, data.status, data.score,
             json.dumps([x[:2] for x in data.failed_tests]), json.dumps(data.style) if data.style else None,
             data.commit, log, data.finished_at, db.now(),
         )
@@ -100,10 +101,18 @@ def my_results(slug: str, v: Viewer = Depends(auth.require_student)):
         return _rows(c, "repo_id=?", r["id"]) if r else []
 
 
+@router.get("/api/me/exams/{eid}/results")
+def my_exam_results(eid: int, v: Viewer = Depends(auth.require_student)):
+    with db.read() as c:
+        s = db.row(c, "SELECT id FROM exam_sessions WHERE exam_id=? AND user_id=?", eid, v.id)
+        return _rows(c, "session_id=?", s["id"]) if s else []
+
+
 @router.get("/api/me/results/{rid}/log")
 def my_log(rid: int, v: Viewer = Depends(auth.require_student)):
     with db.read() as c:
-        t = db.row(c, "SELECT t.log FROM test_results t JOIN repos r ON r.id=t.repo_id WHERE t.id=? AND r.user_id=?", rid, v.id)
+        t = db.row(c, "SELECT t.log FROM test_results t LEFT JOIN repos r ON r.id=t.repo_id "
+                      "LEFT JOIN exam_sessions s ON s.id=t.session_id WHERE t.id=? AND ? IN (r.user_id, s.user_id)", rid, v.id)
     if not t or t["log"] is None:
         raise HTTPException(404, "No log for this run.")
     return {"log": t["log"]}

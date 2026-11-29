@@ -14,7 +14,7 @@ ACTIONS = {
     "assignment.lock": "locked", "assignment.unlock": "unlocked", "assignment.archive": "archived",
     "assignment.delete": "deleted", "defense.save": "set up the defense of", "defense.schedule": "scheduled the defense of",
     "defense.publish": "published the defense results of", "defense.unpublish": "hid the defense results of",
-    "exam.create": "created the exam", "exam.update": "updated the exam", "password.set": "set their password",
+    "exam.create": "created the exam", "exam.update": "updated the exam", "exam.delete": "deleted the exam", "password.set": "set their password",
 }
 
 

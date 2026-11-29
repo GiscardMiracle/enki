@@ -111,6 +111,8 @@ def create_assignment(body: AssignmentIn, v: Viewer = Depends(manage)):
         _check_groups(c, v, body.groups)
         if db.row(c, "SELECT id FROM assignments WHERE slug=?", slug):
             raise HTTPException(400, f"An assignment named {slug} already exists.")
+        if tasks.slug_taken(c, slug, "exams"):
+            raise HTTPException(400, f"An exam is already named {slug} (they share the repository names).")
         now = db.now()
         aid = c.execute(
             "INSERT INTO assignments (slug, title, summary, description, starts_at, due_at, lock_at_due, template_repo, "
@@ -160,6 +162,8 @@ def update_assignment(aid: int, body: AssignmentPatch, v: Viewer = Depends(manag
             _check_fields(slug, None, None, None)
             if db.row(c, "SELECT id FROM assignments WHERE slug=? AND id!=?", slug, aid):
                 raise HTTPException(400, f"An assignment named {slug} already exists.")
+            if tasks.slug_taken(c, slug, "exams"):
+                raise HTTPException(400, f"An exam is already named {slug} (they share the repository names).")
             changes["slug"] = slug
         for k in ("title", "summary", "description"):
             if (val := getattr(body, k)) is not None:

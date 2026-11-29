@@ -4,7 +4,8 @@ A browser cannot stop someone from leaving a window, it can only notice it. The 
 full screen and reports every focus loss, hidden tab, full-screen exit, paste and lost connection; the server
 timestamps each one and counts the flags, which proctors watch live. Work is written in the page and saved every
 few seconds; the server refuses saves after the student's own end time (start + duration, capped by the exam's
-closing time), so the timer cannot be cheated from the browser. Staff download every submission as one ZIP.
+closing time), so the timer cannot be cheated from the browser. Staff download every submission as one ZIP, and
+every submission is also pushed to its own GitHub repository (see tasks.py) for Agora to test.
 """
 import io
 import json
@@ -15,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import auth, db
+from .. import auth, db, tasks
 from ..auth import Viewer
 
 router = APIRouter(prefix="/api/exams", tags=["exams"])
@@ -23,7 +24,7 @@ student_router = APIRouter(prefix="/api/me/exams", tags=["student"])
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 PATH_RE = re.compile(r"^[\w.-]+(?:/[\w.-]+)*$")
 FLAG_KINDS = {"blur", "hidden", "fullscreen-exit", "paste", "offline"}
-GRACE = 30            # seconds of network slack accepted on the last save
+GRACE = tasks.EXAM_GRACE
 MAX_FILES_BYTES = 512 * 1024
 
 
@@ -83,9 +84,10 @@ def _save_exam(c: db.Conn, v: Viewer, body: ExamIn, eid: int | None) -> int:
         row = db.row(c, "SELECT kind FROM groups WHERE id=?", g)
         if not row or row["kind"] != "students" or not v.access.sees_student_group(g):
             raise HTTPException(400, f"Group {g} is not one of your student groups.")
-    other = db.row(c, "SELECT id FROM exams WHERE slug=?", body.slug)
-    if other and other["id"] != eid:
+    if tasks.slug_taken(c, body.slug, "exams", eid):
         raise HTTPException(400, f"An exam named {body.slug} already exists.")
+    if tasks.slug_taken(c, body.slug, "assignments"):
+        raise HTTPException(400, f"An assignment is already named {body.slug} (they share the repository names).")
     values = (body.slug, body.title.strip(), body.instructions, json.dumps(body.files), body.opens_at, body.closes_at,
               body.minutes, body.status)
     if eid is None:
@@ -131,8 +133,11 @@ def update_exam(eid: int, body: ExamIn, v: Viewer = Depends(auth.require("exams.
     _validate(body)
     with db.tx() as c:
         e = _exam(c, eid)
-        if c.execute("SELECT 1 FROM exam_sessions WHERE exam_id=?", eid).fetchone() and body.files != e["files"]:
+        started = c.execute("SELECT 1 FROM exam_sessions WHERE exam_id=?", eid).fetchone()
+        if started and body.files != e["files"]:
             raise HTTPException(400, "Students have started: the starter files can no longer change.")
+        if (started or e["team_slug"]) and body.slug != e["slug"]:
+            raise HTTPException(400, "The slug names the submission repositories: it can no longer change.")
         _save_exam(c, v, body, eid)
         db.audit(c, v.id, "exam.update", body.slug)
     return {"ok": True}
@@ -146,6 +151,9 @@ def sessions(eid: int, v: Viewer = Depends(auth.require("exams.proctor"))):
         rows = db.rows(
             c,
             "SELECT s.id, s.started_at, s.ends_at, s.submitted_at, s.saved_at, s.flags, s.last_seen, "
+            "s.repo_name, s.repo_state, s.repo_url, s.repo_error, s.pushed_at, "
+            "(SELECT score FROM test_results t WHERE t.session_id=s.id ORDER BY finished_at DESC LIMIT 1) AS score, "
+            "(SELECT status FROM test_results t WHERE t.session_id=s.id ORDER BY finished_at DESC LIMIT 1) AS test_status, "
             "u.id AS user_id, u.username, u.first_name, u.last_name, u.github_login "
             "FROM exam_sessions s JOIN users u ON u.id=s.user_id WHERE s.exam_id=? ORDER BY s.flags DESC, u.last_name",
             eid,
@@ -153,6 +161,36 @@ def sessions(eid: int, v: Viewer = Depends(auth.require("exams.proctor"))):
         for r in rows:
             r["events"] = db.rows(c, "SELECT at, kind, detail FROM exam_events WHERE session_id=? ORDER BY at DESC LIMIT 50", r["id"])
     return {"now": db.now(), "sessions": rows}
+
+
+@router.post("/{eid}/sessions/{sid}/push")
+def push_again(eid: int, sid: int, v: Viewer = Depends(auth.require("exams.proctor"))):
+    """Pushes a submission to its repository again (after an error, or to refresh it)."""
+    with db.tx() as c:
+        s = db.row(c, "SELECT id, submitted_at FROM exam_sessions WHERE id=? AND exam_id=?", sid, eid)
+        if not s:
+            raise HTTPException(404, "Session not found.")
+        if not s["submitted_at"]:
+            raise HTTPException(400, "Not submitted yet.")
+        tasks.queue_exam_push(c, sid)
+    return {"ok": True}
+
+
+@router.delete("/{eid}")
+def delete_exam(eid: int, keep_github: bool = False, v: Viewer = Depends(auth.require("exams.manage"))):
+    """Deletes the exam, its sessions and results; by default also its submission repositories and team on GitHub."""
+    with db.tx() as c:
+        e = _exam(c, eid)
+        names = [r["repo_name"] for r in db.rows(c, "SELECT repo_name FROM exam_sessions WHERE exam_id=? AND repo_name IS NOT NULL", eid)]
+        c.execute("DELETE FROM exams WHERE id=?", eid)
+        if not keep_github:
+            for n in names:
+                tasks.enqueue_deletion(c, "delete-repo", n)
+            if e["team_slug"]:
+                tasks.enqueue_deletion(c, "delete-team", e["team_slug"])
+        db.audit(c, v.id, "exam.delete", e["slug"],
+                 "GitHub repositories kept" if keep_github else f"{len(names)} GitHub repositories and the team deleted")
+    return {"ok": True, "github_deleted": 0 if keep_github else len(names)}
 
 
 @router.get("/{eid}/export")
@@ -288,4 +326,5 @@ def submit(eid: int, body: SaveIn, v: Viewer = Depends(auth.require_student)):
         late = db.now() > s["ends_at"]
         c.execute("UPDATE exam_sessions SET files=?, saved_at=?, submitted_at=? WHERE id=?", json.dumps(body.files), db.now(), db.now(), s["id"])
         c.execute("INSERT INTO exam_events (session_id, at, kind) VALUES (?, ?, ?)", s["id"], db.now(), "auto-submit" if late else "submit")
+        tasks.queue_exam_push(c, s["id"])
     return {"ok": True}
