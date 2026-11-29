@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import auth, db, tasks
+from .. import auth, db, notify, tasks
 from ..auth import Viewer
 
 router = APIRouter(prefix="/api/exams", tags=["exams"])
@@ -72,7 +72,9 @@ def _validate(body: ExamIn) -> None:
 @router.get("")
 def list_exams(v: Viewer = Depends(auth.require_staff)):
     with db.read() as c:
-        exams = db.rows(c, "SELECT id, slug, title, opens_at, closes_at, minutes, status FROM exams ORDER BY opens_at DESC")
+        exams = db.rows(c, "SELECT id, slug, title, opens_at, closes_at, minutes, status, team_slug, "
+                           "(SELECT COUNT(*) FROM exam_sessions s WHERE s.exam_id=exams.id AND s.repo_name IS NOT NULL) AS repos "
+                           "FROM exams ORDER BY opens_at DESC")
         for e in exams:
             e["groups"] = [r["group_id"] for r in db.rows(c, "SELECT group_id FROM exam_groups WHERE exam_id=?", e["id"])]
             e["sessions"] = c.execute("SELECT COUNT(*) FROM exam_sessions WHERE exam_id=?", e["id"]).fetchone()[0]
@@ -101,6 +103,12 @@ def _save_exam(c: db.Conn, v: Viewer, body: ExamIn, eid: int | None) -> int:
         c.execute("DELETE FROM exam_groups WHERE exam_id=?", eid)
     for g in set(body.groups):
         c.execute("INSERT INTO exam_groups (exam_id, group_id) VALUES (?, ?)", eid, g)
+    if body.status == "published" and body.closes_at > db.now():
+        e = db.row(c, "SELECT * FROM exams WHERE id=?", eid)
+        marks = ",".join("?" * len(set(body.groups)))
+        for u in db.rows(c, f"SELECT DISTINCT m.user_id FROM group_members m JOIN users u ON u.id=m.user_id "
+                            f"WHERE u.kind='student' AND m.group_id IN ({marks})", *set(body.groups)):
+            notify.exam_published(c, e, u["user_id"])
     return eid
 
 

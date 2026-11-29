@@ -9,7 +9,7 @@ import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import auth, db
+from .. import auth, db, notify
 from ..auth import Viewer
 from .assignments import _get
 
@@ -120,6 +120,7 @@ def schedule(aid: int, body: ScheduleIn, v: Viewer = Depends(auth.require("defen
         )
         if body.order == "random":
             random.shuffle(students)
+        location = _defense(c, aid)["location"]
         last = c.execute("SELECT MAX(starts_at + minutes*60) FROM defense_slots WHERE assignment_id=?", aid).fetchone()[0]
         t = max(body.start, last or 0)
         for s in students:
@@ -127,6 +128,7 @@ def schedule(aid: int, body: ScheduleIn, v: Viewer = Depends(auth.require("defen
                 "INSERT INTO defense_slots (assignment_id, user_id, starts_at, minutes, evaluator_id) VALUES (?, ?, ?, ?, ?)",
                 aid, s["id"], t, body.minutes, body.evaluator_id,
             )
+            notify.defense_slot(c, a, s["id"], t, body.minutes, location)
             t += (body.minutes + body.gap) * 60
         db.audit(c, v.id, "defense.schedule", a["slug"], f"{len(students)} slots")
     return {"created": len(students)}
@@ -135,8 +137,8 @@ def schedule(aid: int, body: ScheduleIn, v: Viewer = Depends(auth.require("defen
 @router.patch("/slots/{sid}")
 def update_slot(aid: int, sid: int, body: SlotPatch, v: Viewer = Depends(auth.require("defenses.manage"))):
     with db.tx() as c:
-        _get(c, aid, v)
-        s = db.row(c, "SELECT id FROM defense_slots WHERE id=? AND assignment_id=?", sid, aid)
+        a = _get(c, aid, v)
+        s = db.row(c, "SELECT id, user_id, starts_at, minutes FROM defense_slots WHERE id=? AND assignment_id=?", sid, aid)
         if not s:
             raise HTTPException(404, "Slot not found.")
         changes: dict = {}
@@ -150,6 +152,9 @@ def update_slot(aid: int, sid: int, body: SlotPatch, v: Viewer = Depends(auth.re
             changes["evaluator_id"] = body.evaluator_id
         if changes:
             c.execute(f"UPDATE defense_slots SET {', '.join(f'{k}=?' for k in changes)} WHERE id=?", *changes.values(), sid)
+        if changes.get("starts_at", s["starts_at"]) != s["starts_at"] or changes.get("minutes", s["minutes"]) != s["minutes"]:
+            notify.defense_slot(c, a, s["user_id"], changes.get("starts_at", s["starts_at"]),
+                                changes.get("minutes", s["minutes"]), _defense(c, aid)["location"])
     return {"ok": True}
 
 
@@ -188,7 +193,10 @@ def publish(aid: int, v: Viewer = Depends(auth.require("results.publish"))):
         a = _get(c, aid, v)
         if not _defense(c, aid):
             raise HTTPException(400, "No defense to publish.")
-        c.execute("UPDATE defenses SET published_at=? WHERE assignment_id=?", db.now(), aid)
+        now = db.now()
+        c.execute("UPDATE defenses SET published_at=? WHERE assignment_id=?", now, aid)
+        for s in db.rows(c, "SELECT user_id FROM defense_slots WHERE assignment_id=? AND status IN ('graded', 'absent')", aid):
+            notify.defense_results(c, a, s["user_id"], now)
         db.audit(c, v.id, "defense.publish", a["slug"])
     return {"ok": True}
 

@@ -17,7 +17,7 @@ import asyncio
 import json
 import logging
 
-from . import config, db, github
+from . import config, db, github, notify
 
 log = logging.getLogger("enki.tasks")
 
@@ -119,6 +119,7 @@ def reconcile(c: db.Conn, assignment_id: int, now: float | None = None) -> None:
                 ).lastrowid
                 if s["github_login"]:
                     enqueue(c, "repo", assignment_id, rid)
+                notify.assignment_opened(c, a, s["id"], repo_name(a["slug"], s["username"]), bool(s["github_login"]))
             elif r["state"] == "no-github" and s["github_login"]:
                 c.execute("UPDATE repos SET state='queued', error=NULL, updated_at=? WHERE id=?", now, r["id"])
                 enqueue(c, "repo", assignment_id, r["id"])
