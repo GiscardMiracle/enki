@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Icon } from "../../components/Icon";
-import { Alert, Avatar, DateTimeInput, Drawer, Empty, Spinner, useToast } from "../../components/ui";
+import { Alert, Avatar, Confirm, DateTimeInput, Drawer, Empty, Spinner, useToast } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { ago, fromLocalInput, fullDate, fullName, slugify, toLocalInput } from "../../lib/format";
 import type { Group } from "../../lib/types";
 
-interface ExamRow { id: number; slug: string; title: string; opens_at: number; closes_at: number; minutes: number; status: string; groups: number[]; sessions: number }
+interface ExamRow {
+  id: number; slug: string; title: string; opens_at: number; closes_at: number; minutes: number; status: string; groups: number[];
+  sessions: number; team_slug: string | null; repos: number;
+}
 interface ExamFull extends ExamRow { instructions: string; files: Record<string, string> }
 interface SessionRow {
   id: number; user_id: number; username: string; first_name: string; last_name: string; github_login: string | null;
   started_at: number; ends_at: number; submitted_at: number | null; saved_at: number | null; flags: number; last_seen: number | null;
+  repo_name: string | null; repo_state: "queued" | "pushed" | "error" | null; repo_url: string | null; repo_error: string | null;
+  pushed_at: number | null; score: string | null; test_status: string | null;
   events: { at: number; kind: string; detail: string }[];
 }
 
@@ -20,6 +25,7 @@ export default function Exams() {
   const [rows, setRows] = useState<ExamRow[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   const [editing, setEditing] = useState<ExamFull | "new" | null>(null);
+  const [deleting, setDeleting] = useState<ExamRow | null>(null);
   const load = () => api.get<ExamRow[]>("/api/exams").then(setRows, () => setRows([]));
   useEffect(() => { load(); api.get<{ groups: Group[] }>("/api/groups").then((g) => setGroups(g.groups), () => undefined); }, []);
   const names = Object.fromEntries(groups.map((g) => [g.id, g.slug]));
@@ -46,14 +52,63 @@ export default function Exams() {
               <div className="row">
                 {can("exams.proctor") && <Link className="btn btn-sm btn-gold" to={`/exams/${e.id}`}><Icon name="eye" /> Proctor · {e.sessions}</Link>}
                 {can("exams.manage") && <button className="btn btn-sm" onClick={() => api.get<ExamFull>(`/api/exams/${e.id}`).then(setEditing)}><Icon name="edit" /> Edit</button>}
+                {can("exams.manage") && <button className="btn btn-sm btn-ghost" title="Delete" aria-label="Delete" onClick={() => setDeleting(e)}><Icon name="trash" /></button>}
               </div>
             </div>
           ))}
         </div>
       )}
+      {deleting && <DeleteExam e={deleting} onClose={() => setDeleting(null)} onDone={load} />}
       {editing && <ExamEditor initial={editing === "new" ? null : editing} groups={groups} onClose={() => setEditing(null)} onDone={load} />}
     </div>
   );
+}
+
+function DeleteExam({ e, onClose, onDone }: { e: ExamRow; onClose: () => void; onDone: () => void }) {
+  const toast = useToast();
+  const onGithub = e.repos > 0 || !!e.team_slug;
+  const guarded = onGithub || e.sessions > 0;
+  const [keep, setKeep] = useState(false);
+  const [typed, setTyped] = useState("");
+  return (
+    <Confirm title={`Delete ${e.title}?`} action="Delete for good" danger onClose={onClose} disabled={guarded && typed.trim() !== e.slug}
+      body={!guarded ? "Nobody has started it: nothing is lost." : (
+        <div className="stack-s">
+          <p>
+            The exam is removed from ENKI with the work of {e.sessions === 1 ? "the student" : `its ${e.sessions} students`}, their
+            timelines and test results{onGithub && !keep ? <>, and on GitHub {e.repos > 0 && <><b>{e.repos === 1 ? "its repository" : `its ${e.repos} repositories`}</b> and </>}its
+              team{e.team_slug && <> <span className="mono" style={{ whiteSpace: "nowrap" }}>{e.team_slug}</span></>}</> : null}.
+            {" "}Download the ZIP first if you need the work. This cannot be undone.
+          </p>
+          {onGithub && <label className="check"><input type="checkbox" checked={keep} onChange={(ev) => setKeep(ev.target.checked)} />
+            Keep the repositories and the team on GitHub</label>}
+          <label className="field"><span>Type <span className="mono" style={{ textTransform: "none", letterSpacing: 0 }}>{e.slug}</span> to confirm</span>
+            <input className="input input-mono" autoFocus value={typed} onChange={(ev) => setTyped(ev.target.value)} /></label>
+        </div>
+      )}
+      onConfirm={() => api.del<{ github_deleted: number }>(`/api/exams/${e.id}${keep ? "?keep_github=true" : ""}`).then((r) => {
+        toast(r.github_deleted ? `Deleted · ${r.github_deleted} GitHub repositor${r.github_deleted === 1 ? "y is" : "ies are"} being removed` : "Exam deleted", "ok");
+        onDone();
+      }, (err) => toast(errorText(err), "ko"))} />
+  );
+}
+
+function RepoCell({ s, examId, onPushed }: { s: SessionRow; examId: string | undefined; onPushed: () => void }) {
+  const toast = useToast();
+  const retry = () => api.post(`/api/exams/${examId}/sessions/${s.id}/push`).then(() => { toast("Push queued", "ok"); onPushed(); }, (e) => toast(errorText(e), "ko"));
+  switch (s.repo_state) {
+    case "pushed":
+      return <div className="row row-wrap">
+        {s.repo_url ? <a className="badge badge-ok" href={s.repo_url} target="_blank" rel="noreferrer" title={s.repo_name ?? ""}><Icon name="github" size={12} /> pushed</a>
+          : <span className="badge badge-ok">pushed</span>}
+        {s.score && <span className={`badge mono ${s.test_status === "success" ? "badge-ok" : "badge-warn"}`} title="Latest Agora run">{s.score}</span>}
+      </div>;
+    case "queued": return <span className="badge badge-lapis badge-dot">pushing…</span>;
+    case "error":
+      return <div className="row row-wrap"><span className="badge badge-ko" title={s.repo_error ?? ""}>push failed</span>
+        <button className="btn btn-ghost btn-sm" onClick={retry}><Icon name="refresh" /> Retry</button></div>;
+    default: return <span className="mute small">{s.submitted_at ? "–" : "after submission"}</span>;
+  }
 }
 
 function ExamEditor({ initial, groups, onClose, onDone }: { initial: ExamFull | null; groups: Group[]; onClose: () => void; onDone: () => void }) {
@@ -116,8 +171,8 @@ export function ExamBoard() {
   const [data, setData] = useState<{ now: number; sessions: SessionRow[] } | null>(null);
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const load = () => api.get<typeof data>(`/api/exams/${id}/sessions`).then(setData, (e) => setError(errorText(e)));
   useEffect(() => {
-    const load = () => api.get<typeof data>(`/api/exams/${id}/sessions`).then(setData, (e) => setError(errorText(e)));
     load();
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
@@ -133,14 +188,15 @@ export function ExamBoard() {
       <Link to="/exams" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}><Icon name="arrowLeft" /> Exams</Link>
       <div className="page-head" style={{ marginTop: 10 }}>
         <div className="grow"><div className="eyebrow">Proctoring · live</div><h1>Exam board</h1>
-          <p>{totals.started} started · {totals.submitted} submitted · {totals.flagged} flagged. Refreshes every 5 seconds.</p></div>
+          <p>{totals.started} started · {totals.submitted} submitted · {totals.flagged} flagged. Refreshes every 5 seconds.
+            Each submission is pushed to its own private repository in the exam's GitHub team, ready for Agora.</p></div>
         <a className="btn" href={`/api/exams/${id}/export`}><Icon name="upload" /> Download submissions (ZIP)</a>
       </div>
       {error && <Alert tone="ko">{error}</Alert>}
       {!data ? <div className="empty"><Spinner /></div> : !data.sessions.length ? <div className="card"><Empty title="Nobody has started yet" /></div> : (
         <div className="card table-wrap">
           <table className="table">
-            <thead><tr><th>Student</th><th>State</th><th>Flags</th><th>Last saved</th><th>Seen</th><th className="shrink" /></tr></thead>
+            <thead><tr><th>Student</th><th>State</th><th>Flags</th><th>Last saved</th><th>Seen</th><th>GitHub · tests</th><th className="shrink" /></tr></thead>
             <tbody>
               {data.sessions.map((s) => {
                 const left = s.ends_at - data.now;
@@ -153,10 +209,11 @@ export function ExamBoard() {
                     <td>{s.flags ? <span className="badge badge-ko">{s.flags}</span> : <span className="mute small">0</span>}</td>
                     <td className="small mute">{ago(s.saved_at)}</td>
                     <td>{stale ? <span className="badge badge-warn">no signal {ago(s.last_seen)}</span> : <span className="small mute">{ago(s.last_seen)}</span>}</td>
+                    <td><RepoCell s={s} examId={id} onPushed={load} /></td>
                     <td className="shrink"><button className="btn btn-ghost btn-sm" onClick={() => setOpen(open === s.id ? null : s.id)}>Timeline</button></td>
                   </tr>,
                   open === s.id && (
-                    <tr key={`${s.id}-ev`}><td colSpan={6}>
+                    <tr key={`${s.id}-ev`}><td colSpan={7}>
                       <div className="stack-s">{s.events.filter((e) => e.kind !== "heartbeat").map((e, i) => (
                         <div key={i} className="row small">
                           <span className="mono mute" style={{ width: 90 }}>{new Date(e.at * 1000).toLocaleTimeString("en-GB")}</span>

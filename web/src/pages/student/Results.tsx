@@ -26,13 +26,14 @@ function ScoreRing({ value, label }: { value: number | null; label: string }) {
   );
 }
 
-export function TestResults({ slug }: { slug: string }) {
+/** Test runs shared with the student, from /api/me/assignments/<slug>/results or /api/me/exams/<id>/results. */
+export function TestResults({ url, empty = "No test run has been shared with you yet." }: { url: string; empty?: string }) {
   const [rows, setRows] = useState<TestResult[] | null>(null);
   const [log, setLog] = useState<string | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
-  useEffect(() => { api.get<TestResult[]>(`/api/me/assignments/${slug}/results`).then(setRows, () => setRows([])); }, [slug]);
+  useEffect(() => { api.get<TestResult[]>(url).then(setRows, () => setRows([])); }, [url]);
   if (!rows) return <Spinner />;
-  if (!rows.length) return <p className="mute small">No test run has been shared with you yet.</p>;
+  if (!rows.length) return <p className="mute small">{empty}</p>;
   const [last, ...older] = rows;
   const showLog = (id: number) => api.get<{ log: string }>(`/api/me/results/${id}/log`).then((r) => setLog(r.log), (e) => setLog(errorText(e)));
 

@@ -48,7 +48,7 @@ export default function AssignmentView() {
           <div className="card card-pad">{a.description ? <Markdown source={a.description} /> : <Empty title="No instructions" />}</div>
           <div className="card card-pad stack">
             <span className="label">Test results</span>
-            <TestResults slug={a.slug} />
+            <TestResults url={`/api/me/assignments/${a.slug}/results`} />
           </div>
         </div>
         <aside className="stack">

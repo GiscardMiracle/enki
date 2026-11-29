@@ -5,6 +5,7 @@ import { Markdown } from "../../components/Markdown";
 import { Alert, Spinner } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { fullDate } from "../../lib/format";
+import { TestResults } from "./Results";
 
 interface Session { started_at: number; ends_at: number; submitted_at: number | null; files: Record<string, string>; flags: number }
 interface Exam { id: number; slug: string; title: string; opens_at: number; closes_at: number; minutes: number; now: number; instructions?: string; session: Session | null }
@@ -148,6 +149,10 @@ export default function ExamRoom() {
           <h1 className="display" style={{ fontSize: 26 }}>Submitted</h1>
           <p className="mute">{exam.title} · {fullDate(exam.session.submitted_at)}</p>
           <Link to="/" className="btn">Back home</Link>
+        </div>
+        <div className="card card-pad framed stack" style={{ marginTop: 20 }}>
+          <span className="label">Test results</span>
+          <TestResults url={`/api/me/exams/${exam.id}/results`} empty="Results appear here once the staff share the test run." />
         </div>
       </div>
     );
