@@ -20,6 +20,7 @@ tests run on <a href="#agora-results">Agora</a>, results and defense feedback co
 | Agora results published to students (signed webhook) | ✅ done |
 | Live exams: full screen, server timer, autosave, focus-loss flags, proctor board, ZIP export | ✅ done |
 | Exam submissions pushed to GitHub, tested by Agora, results shown to students | ✅ done |
+| Email notifications (assignment opened, defense scheduled, results published, exam scheduled) | ✅ done |
 
 ## Stack
 
@@ -199,6 +200,20 @@ Deliveries older than 5 minutes are refused, the same build is stored once, and 
 (`AI-ENKI-<assignment or exam>-<firstname.lastname>`) tells ENKI which student it belongs to. The student sees the score,
 failed tests by section and coding-style counts on the assignment page; the full output only if the Agora job allows it.
 Set the same random value in `ENKI_AGORA_SECRET` (ENKI) and `AGORA_ENKI_SECRET` (Agora), and `AGORA_ENKI_URL` to ENKI's URL.
+
+## Email notifications
+
+With SMTP configured (`ENKI_SMTP_*` in `.env`), students receive an email when:
+
+- an assignment opens for them (deadline, repository name, or a warning when their GitHub username is missing),
+- their defense slot is scheduled or moved (date, length, location),
+- defense results are published (only graded or absent students),
+- a live exam is published for their promotion, or its dates or duration change.
+
+Each mail is written to an outbox in the same transaction as its event and sent in the background, retried with
+backoff (5 attempts); a unique key per event means nobody receives the same mail twice. Dates are written in
+`ENKI_TZ` (for example `Europe/Paris`). Without SMTP, nothing is queued and activation links are shown to the admin.
+Agora runs do not send mail (scheduled runs would flood inboxes): students see them on ENKI.
 
 ## Live exams
 
