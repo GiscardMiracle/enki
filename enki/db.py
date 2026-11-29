@@ -225,6 +225,22 @@ CREATE TABLE IF NOT EXISTS exam_events (
 );
 CREATE INDEX IF NOT EXISTS exam_events_session ON exam_events(session_id, at);
 
+-- Notifications to send (see notify.py). `key` makes each notification unique (no double mail).
+CREATE TABLE IF NOT EXISTS mail_outbox (
+    id         INTEGER PRIMARY KEY,
+    key        TEXT NOT NULL UNIQUE,
+    user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    to_addr    TEXT NOT NULL,
+    subject    TEXT NOT NULL,
+    body       TEXT NOT NULL,                  -- JSON {"paragraphs": [...], "action": [label, url] | null}
+    status     TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'failed')),
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    run_after  REAL NOT NULL,
+    error      TEXT,
+    created_at REAL NOT NULL,
+    sent_at    REAL
+);
+CREATE INDEX IF NOT EXISTS mail_outbox_due ON mail_outbox(status, run_after);
 CREATE TABLE IF NOT EXISTS audit (
     id        INTEGER PRIMARY KEY,
     at        REAL NOT NULL,

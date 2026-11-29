@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, config, db, owner, tasks
+from . import auth, config, db, notify, owner, tasks
 from .api import assignments, defenses, exams, groups, integrations, overview, results, users
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -33,7 +33,8 @@ def _secret() -> str:
 async def lifespan(_: FastAPI):
     db.init()
     owner.bootstrap()
-    background = [asyncio.create_task(tasks.worker()), asyncio.create_task(tasks.reconciler())]
+    background = [asyncio.create_task(tasks.worker()), asyncio.create_task(tasks.reconciler()),
+                  asyncio.create_task(notify.sender())]
     yield
     for t in background:
         t.cancel()

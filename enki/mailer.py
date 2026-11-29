@@ -35,10 +35,8 @@ def _send_now(to: str, subject: str, text: str, html: str) -> None:
         server.send_message(msg)
 
 
-async def send(to: str, subject: str, paragraphs: list[str], action: tuple[str, str] | None = None) -> bool:
-    """Sends a short branded email. `action` = (button label, url). Returns False if mail is off or failed."""
-    if not enabled():
-        return False
+def compose(paragraphs: list[str], action: tuple[str, str] | None = None) -> tuple[str, str]:
+    """Plain text and branded HTML bodies. `action` = (button label, url)."""
     text = "\n\n".join(paragraphs)
     if action:
         text += f"\n\n{action[0]}: {action[1]}"
@@ -58,8 +56,21 @@ async def send(to: str, subject: str, paragraphs: list[str], action: tuple[str, 
         '<div style="margin-top:32px;color:#8a8fa8;font-size:12px">Where Knowledge Becomes Skill.</div>'
         "</div></div>"
     )
+    return text, html
+
+
+def deliver(to: str, subject: str, paragraphs: list[str], action: tuple[str, str] | None = None) -> None:
+    """Sends now (blocking); raises on failure."""
+    text, html = compose(paragraphs, action)
+    _send_now(to, subject, text, html)
+
+
+async def send(to: str, subject: str, paragraphs: list[str], action: tuple[str, str] | None = None) -> bool:
+    """Sends a short branded email. Returns False if mail is off or failed."""
+    if not enabled():
+        return False
     try:
-        await asyncio.to_thread(_send_now, to, subject, text, html)
+        await asyncio.to_thread(deliver, to, subject, paragraphs, action)
         return True
     except Exception:
         log.exception("could not send mail to %s", to)
