@@ -141,6 +141,7 @@ export interface DefensePayload {
   slots: DefenseSlot[];
   staff: { id: number; first_name: string; last_name: string }[];
   unscheduled: number;
+  students: { id: number; username: string; first_name: string; last_name: string }[];
 }
 
 export interface MyDefense {
