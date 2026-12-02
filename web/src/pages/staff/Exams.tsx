@@ -11,7 +11,7 @@ interface ExamRow {
   id: number; slug: string; title: string; opens_at: number; closes_at: number; minutes: number; status: string; groups: number[];
   sessions: number; team_slug: string | null; repos: number;
 }
-interface ExamFull extends ExamRow { instructions: string; files: Record<string, string> }
+interface ExamFull extends ExamRow { instructions: string; files: Record<string, string>; compiler: boolean }
 interface SessionRow {
   id: number; user_id: number; username: string; first_name: string; last_name: string; github_login: string | null;
   started_at: number; ends_at: number; submitted_at: number | null; saved_at: number | null; flags: number; last_seen: number | null;
@@ -117,7 +117,7 @@ function ExamEditor({ initial, groups, onClose, onDone }: { initial: ExamFull | 
     title: initial?.title ?? "", slug: initial?.slug ?? "", instructions: initial?.instructions ?? "",
     opens: toLocalInput(initial?.opens_at), closes: toLocalInput(initial?.closes_at), minutes: initial?.minutes ?? 120,
     file: Object.keys(initial?.files ?? {})[0] ?? "main.c", starter: Object.values(initial?.files ?? {})[0] ?? "",
-    published: initial?.status === "published",
+    published: initial?.status === "published", compiler: initial?.compiler ?? false,
   });
   const [sel, setSel] = useState<number[]>(initial?.groups ?? []);
   const [error, setError] = useState("");
@@ -127,6 +127,7 @@ function ExamEditor({ initial, groups, onClose, onDone }: { initial: ExamFull | 
     const body = {
       slug: f.slug, title: f.title, instructions: f.instructions, opens_at: fromLocalInput(f.opens), closes_at: fromLocalInput(f.closes),
       minutes: Number(f.minutes), groups: sel, status: f.published ? "published" : "draft", files: f.file.trim() ? { [f.file.trim()]: f.starter } : {},
+      compiler: f.compiler,
     };
     try {
       if (initial) await api.put(`/api/exams/${initial.id}`, body);
@@ -155,6 +156,7 @@ function ExamEditor({ initial, groups, onClose, onDone }: { initial: ExamFull | 
         <div className="field"><span>Starter file</span>
           <input className="input input-mono" value={f.file} onChange={(e) => setF({ ...f, file: e.target.value })} placeholder="main.c" />
           <textarea className="textarea input-mono" value={f.starter} onChange={(e) => setF({ ...f, starter: e.target.value })} placeholder="#include <unistd.h>" /></div>
+        <label className="check"><input type="checkbox" checked={f.compiler} onChange={(e) => setF({ ...f, compiler: e.target.checked })} /> Compiler: students can compile (gcc -Wall -Wextra) and run their C files, with valgrind if they want, in a sandbox</label>
         <label className="check"><input type="checkbox" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} /> Published (visible to the students of these groups)</label>
       </form>
     </Drawer>
@@ -163,7 +165,7 @@ function ExamEditor({ initial, groups, onClose, onDone }: { initial: ExamFull | 
 
 const KIND_LABEL: Record<string, string> = {
   start: "started", blur: "left the window", hidden: "hid the tab", "fullscreen-exit": "left full screen", paste: "pasted",
-  offline: "lost connection", online: "back online", submit: "submitted", "auto-submit": "auto-submitted", heartbeat: "heartbeat",
+  offline: "lost connection", online: "back online", submit: "submitted", "auto-submit": "auto-submitted", heartbeat: "heartbeat", run: "ran the code",
 };
 
 export function ExamBoard() {
