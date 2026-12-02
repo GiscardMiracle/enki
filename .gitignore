@@ -34,3 +34,6 @@ enki-rules.txt
 Enki_*.png
 .client-secret
 *.secret
+
+# Assignment subjects and their Agora test sets (uploaded, never committed)
+assignments/
