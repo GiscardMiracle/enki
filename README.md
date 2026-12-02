@@ -20,6 +20,7 @@ tests run on <a href="#agora-results">Agora</a>, results and defense feedback co
 | Agora results published to students (signed webhook) | ✅ done |
 | Live exams: full screen, server timer, autosave, focus-loss flags, proctor board, ZIP export | ✅ done |
 | Exam submissions pushed to GitHub, tested by Agora, results shown to students | ✅ done |
+| Exam room compiler: compile and run C files (gcc, valgrind) in a Docker sandbox | ✅ done |
 | Email notifications (assignment opened, defense scheduled, results published, exam scheduled) | ✅ done |
 
 ## Stack
@@ -120,6 +121,10 @@ and point the DNS record of your ENKI domain to the server. Caddy fetches the HT
 GitHub App key: `sudo install -o enki -g enki -m 600 <key>.pem /opt/enki/data/github-app.pem`.
 Agora on the same server reaches ENKI locally: `AGORA_ENKI_URL=http://127.0.0.1:8090`, with
 `AGORA_ENKI_SECRET` equal to `ENKI_AGORA_SECRET` (generated in `/opt/enki/.env` at the first install).
+
+Exam room compiler (optional): set `ENKI_RUN_IMAGE=agora-runner:latest` (Agora's runner image, already on the server)
+in `/opt/enki/.env`, then run `install.sh` again: it adds the `enki` user to the `docker` group. Like Agora, the
+service can then start containers, which is root-equivalent on the host.
 
 Updating: run `deploy/push.sh` again, then `sudo bash deploy/install.sh` on the server (data and `.env` are kept).
 
@@ -232,6 +237,18 @@ submission. Every submission is then pushed (one commit) to its own private repo
 and the student finds the shared results on the exam page. Students get no access to these repositories, and they need
 no GitHub username. The board shows each push (link, error with *Retry*) and the latest Agora score. Exams and
 assignments share the slug namespace, since both name repositories.
+
+### Compiler
+
+An exam can let students compile and run their work (*Compiler* in the exam editor). *Run* (or Ctrl+Enter) saves the
+files, compiles every `.c` file with `gcc -Wall -Wextra`, runs `./a.out`, optionally under valgrind, and shows the
+compiler and program output in a console under the editor. Each run is a throw-away container of `ENKI_RUN_IMAGE`,
+sandboxed like Agora's runs: no network, nothing mounted from the host (the files go in as a tar on stdin, the program
+reads `/dev/null`), read-only root, nobody user, every capability dropped, 256 MB, 1 CPU, 64 processes, 64 MB `/tmp`,
+5 s for the program (15 s under valgrind), 64 KB of output. `ENKI_RUN_PARALLEL` runs go at once (4 by default), one per
+student. Students can delete the files they created (a test `main.c`, for example) but not the starter files. Runs
+appear in the proctors' timeline ("ran the code") and are not flags. Without `ENKI_RUN_IMAGE` the server
+answers that no compiler is configured.
 
 *Delete* on an exam (the slug must be typed once someone has started) removes it with its sessions and results, and by
 default its repositories and team on GitHub.
