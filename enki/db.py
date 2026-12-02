@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS exams (
     minutes      INTEGER NOT NULL,                   -- time allowed once started
     status       TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
     team_slug    TEXT,                               -- the exam's secret GitHub team (submissions)
+    compiler     INTEGER NOT NULL DEFAULT 0,         -- 1: students can compile and run in the exam room
     created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at   REAL NOT NULL
 );
@@ -311,7 +312,7 @@ def init() -> None:
 ADDED_COLUMNS = {
     "gh_tasks": ["target TEXT", "exam_id INTEGER REFERENCES exams(id) ON DELETE CASCADE",
                  "session_id INTEGER REFERENCES exam_sessions(id) ON DELETE CASCADE"],
-    "exams": ["team_slug TEXT"],
+    "exams": ["team_slug TEXT", "compiler INTEGER NOT NULL DEFAULT 0"],
     "exam_sessions": ["repo_name TEXT", "repo_state TEXT", "repo_url TEXT", "repo_error TEXT", "commit_sha TEXT",
                       "pushed_at REAL"],
 }

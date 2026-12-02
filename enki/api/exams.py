@@ -6,6 +6,8 @@ timestamps each one and counts the flags, which proctors watch live. Work is wri
 few seconds; the server refuses saves after the student's own end time (start + duration, capped by the exam's
 closing time), so the timer cannot be cheated from the browser. Staff download every submission as one ZIP, and
 every submission is also pushed to its own GitHub repository (see tasks.py) for Agora to test.
+When the exam allows it, students compile and run their files from the room (see sandbox.py): each run saves the
+files first and is written in the session's timeline.
 """
 import io
 import json
@@ -16,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import auth, db, notify, tasks
+from .. import auth, db, notify, sandbox, tasks
 from ..auth import Viewer
 
 router = APIRouter(prefix="/api/exams", tags=["exams"])
@@ -38,10 +40,15 @@ class ExamIn(BaseModel):
     minutes: int = Field(ge=5, le=600)
     groups: list[int] = Field(min_length=1)
     status: str = Field(default="draft", pattern="^(draft|published)$")
+    compiler: bool = False
 
 
 class SaveIn(BaseModel):
     files: dict[str, str]
+
+
+class RunIn(SaveIn):
+    valgrind: bool = False
 
 
 class EventIn(BaseModel):
@@ -91,15 +98,15 @@ def _save_exam(c: db.Conn, v: Viewer, body: ExamIn, eid: int | None) -> int:
     if tasks.slug_taken(c, body.slug, "assignments"):
         raise HTTPException(400, f"An assignment is already named {body.slug} (they share the repository names).")
     values = (body.slug, body.title.strip(), body.instructions, json.dumps(body.files), body.opens_at, body.closes_at,
-              body.minutes, body.status)
+              body.minutes, body.status, int(body.compiler))
     if eid is None:
         eid = c.execute(
-            "INSERT INTO exams (slug, title, instructions, files, opens_at, closes_at, minutes, status, created_by, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", *values, v.id, db.now(),
+            "INSERT INTO exams (slug, title, instructions, files, opens_at, closes_at, minutes, status, compiler, created_by, "
+            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", *values, v.id, db.now(),
         ).lastrowid
     else:
-        c.execute("UPDATE exams SET slug=?, title=?, instructions=?, files=?, opens_at=?, closes_at=?, minutes=?, status=? WHERE id=?",
-                  *values, eid)
+        c.execute("UPDATE exams SET slug=?, title=?, instructions=?, files=?, opens_at=?, closes_at=?, minutes=?, status=?, "
+                  "compiler=? WHERE id=?", *values, eid)
         c.execute("DELETE FROM exam_groups WHERE exam_id=?", eid)
     for g in set(body.groups):
         c.execute("INSERT INTO exam_groups (exam_id, group_id) VALUES (?, ?)", eid, g)
@@ -126,6 +133,7 @@ def _exam(c: db.Conn, eid: int) -> dict:
     if not e:
         raise HTTPException(404, "Exam not found.")
     e["files"] = json.loads(e["files"])
+    e["compiler"] = bool(e["compiler"])
     e["groups"] = [r["group_id"] for r in db.rows(c, "SELECT group_id FROM exam_groups WHERE exam_id=?", eid)]
     return e
 
@@ -264,6 +272,8 @@ def my_exam(eid: int, v: Viewer = Depends(auth.require_student)):
         e = _mine(c, v, eid)
         s = _session(c, eid, v.id)
     out = {k: e[k] for k in ("id", "slug", "title", "opens_at", "closes_at", "minutes")}
+    out["compiler"] = bool(e["compiler"])
+    out["starter"] = sorted(json.loads(e["files"]))  # the room lets students delete their own files, not these
     out["now"] = db.now()
     out["session"] = s
     # Instructions and files only once started: nobody reads the subject before the clock runs.
@@ -311,6 +321,36 @@ def save(eid: int, body: SaveIn, v: Viewer = Depends(auth.require_student)):
         s = _open_session(c, v, eid)
         c.execute("UPDATE exam_sessions SET files=?, saved_at=?, last_seen=? WHERE id=?", json.dumps(body.files), db.now(), db.now(), s["id"])
     return {"saved_at": db.now()}
+
+
+@student_router.post("/{eid}/run")
+def run(eid: int, body: RunIn, v: Viewer = Depends(auth.require_student)):
+    """Saves the files, then compiles every .c file and runs the program in a sandbox (exams that allow it)."""
+    _check_files(body.files)
+    with db.tx() as c:
+        s = _open_session(c, v, eid)
+        if not _mine(c, v, eid)["compiler"]:
+            raise HTTPException(403, "This exam has no compiler.")
+        now = db.now()
+        c.execute("UPDATE exam_sessions SET files=?, saved_at=?, last_seen=? WHERE id=?", json.dumps(body.files), now, now, s["id"])
+    try:
+        res = sandbox.run(s["id"], body.files, body.valgrind)
+    except sandbox.Busy as err:
+        raise HTTPException(429, str(err))
+    except sandbox.Unavailable as err:
+        raise HTTPException(503, f"The compiler is not available: {err}")
+    if res["error"]:
+        detail = res["error"]
+    elif not res["compiled"]:
+        detail = "compilation failed"
+    elif res["timed_out"]:
+        detail = "valgrind, " * body.valgrind + "stopped (too long)"
+    else:
+        detail = "valgrind, " * body.valgrind + f"exit {res['exit_code']}"
+    with db.tx() as c:
+        c.execute("INSERT INTO exam_events (session_id, at, kind, detail) VALUES (?, ?, 'run', ?)", s["id"], db.now(), detail)
+    res["saved_at"] = now
+    return res
 
 
 @student_router.post("/{eid}/events")
