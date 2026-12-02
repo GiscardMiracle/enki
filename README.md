@@ -17,6 +17,7 @@ tests run on <a href="#agora-results">Agora</a>, results and defense feedback co
 | GitHub App: sign-in with GitHub, one secret team + one repo per student per assignment | ✅ done |
 | Assignments (Markdown instructions, opening date, deadline, automatic read-only lock) | ✅ done |
 | Defenses: rubric, slots, grading, feedback published on demand | ✅ done |
+| Defense slots under full control: add, move, evaluator, cancel a grading, delete, bulk actions | ✅ done |
 | Agora results published to students (signed webhook) | ✅ done |
 | Live exams: full screen, server timer, autosave, focus-loss flags, proctor board, ZIP export | ✅ done |
 | Exam submissions pushed to GitHub, tested by Agora, results shown to students | ✅ done |
@@ -190,6 +191,19 @@ slot per student without one (by last name or random, minutes per student, break
 Evaluators grade each criterion, write feedback for the student and a private note for staff, or mark the student absent.
 *Publish results* shows each student **their own** grade, the detail per criterion and the feedback; never the private
 note, never anyone else's result. *Hide results* takes them back.
+
+Staff keep full control of the slots:
+
+- **one slot**: *Add a slot* for a student without one; edit its date, length and evaluator; cancel its grading (back to
+  "to grade": points, absence and feedback cleared, the private note kept); delete it (the student is back among the
+  students without a slot);
+- **a selection** (checkboxes): shift by N minutes (negative to bring forward), set the evaluator, swap two slots, cancel
+  the gradings, delete;
+- **the whole defense**: the trash button deletes the rubric, every slot and every grade.
+
+A slot whose evaluator has another slot at the same time is flagged. Students are emailed when their slot is created,
+moved or cancelled (only if it was still to come); each action can skip the email. A cancelled grading is never shown
+to the student, even after publication. Every change is in the audit log.
 
 ## Agora results
 
