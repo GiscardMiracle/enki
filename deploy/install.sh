@@ -30,6 +30,14 @@ if [ ! -f "$DIR/.env" ]; then
     exit 0
 fi
 
+# Exam room compiler: the service starts sandbox containers, so it needs Docker (only when an image is set).
+if grep -qE '^ENKI_RUN_IMAGE=.+' "$DIR/.env"; then
+    command -v docker >/dev/null || { echo "ENKI_RUN_IMAGE is set but Docker is not installed"; exit 1; }
+    usermod -aG docker enki
+    image=$(grep -E '^ENKI_RUN_IMAGE=' "$DIR/.env" | cut -d= -f2-)
+    docker image inspect "$image" >/dev/null 2>&1 || echo ">> warning: the image $image is not on this server (docker pull or build it)"
+fi
+
 cp "$DIR/deploy/enki.service" /etc/systemd/system/enki.service
 systemctl daemon-reload
 systemctl enable enki >/dev/null
