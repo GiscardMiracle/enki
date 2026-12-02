@@ -4,7 +4,7 @@ Requests (and the task loop) only add rows to `mail_outbox`, inside their own tr
 them over SMTP and retries failures with backoff. Each notification has a unique key, so the same event never mails
 twice. Without SMTP configured nothing is queued at all.
 
-Events: an assignment opens for the student, a defense slot is scheduled or moved, defense results are published,
+Events: an assignment opens for the student, a defense slot is scheduled, moved or cancelled, defense results are published,
 a live exam is published (or its dates change).
 """
 import asyncio
@@ -71,6 +71,13 @@ def defense_slot(c: db.Conn, a: dict, user_id: int, starts_at: float, minutes: i
     if location:
         lines.append(f"Location: {location}.")
     queue(c, user_id, f"defense-slot:{a['id']}:{user_id}:{starts_at:.0f}", f"Defense scheduled: {a['title']}", lines,
+          ("See it on ENKI", link(f"/assignments/{a['slug']}")))
+
+
+def defense_cancelled(c: db.Conn, a: dict, user_id: int, starts_at: float) -> None:
+    queue(c, user_id, f"defense-cancel:{a['id']}:{user_id}:{starts_at:.0f}", f"Defense cancelled: {a['title']}",
+          [f"Your defense for {a['title']} on {when(starts_at)} is cancelled.",
+           "If you get a new slot, you will receive another email."],
           ("See it on ENKI", link(f"/assignments/{a['slug']}")))
 
 
