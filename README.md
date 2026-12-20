@@ -23,6 +23,7 @@ tests run on <a href="#agora-results">Agora</a>, results and defense feedback co
 | Exam submissions pushed to GitHub, tested by Agora, results shown to students | ✅ done |
 | Exam room compiler: compile and run C files (gcc, valgrind) in a Docker sandbox | ✅ done |
 | Email notifications (assignment opened, defense scheduled, results published, exam scheduled) | ✅ done |
+| Command line: create and update assignments and exams from a folder (`tools/enki_cli.py`) | ✅ done |
 
 ## Stack
 
@@ -266,3 +267,47 @@ answers that no compiler is configured.
 
 *Delete* on an exam (the slug must be typed once someone has started) removes it with its sessions and results, and by
 default its repositories and team on GitHub.
+
+## Command line
+
+`tools/enki_cli.py` (Python standard library only) creates and updates assignments and exams through the ENKI API,
+and their Agora jobs through the Agora API, from a folder holding the subject, the test files and an `enki.toml`:
+
+```toml
+kind = "assignment"        # or "exam"
+slug = "my-strings"
+title = "Strings"
+summary = "One line shown in the list"    # assignments
+subject = "subject.md"     # Markdown instructions, in the folder
+groups = ["tek1"]          # student groups, by slug or name
+minutes = 60               # exams: duration, compiler, starter files from the folder
+compiler = true
+starter = ["histogram.c"]
+
+[agora]                    # optional: the Agora job
+name = "Strings"           # default: the title (the job is found by its name)
+folder = "Tek1"            # default: the root; an existing job keeps its folder unless given
+files = ["tests.sh", "main.c"]
+timeout = 120
+style_check = true
+full_output = true         # students may read the full output on ENKI
+```
+
+```bash
+python3 tools/enki_cli.py login            # once per server: asks for the address and the password,
+python3 tools/enki_cli.py login agora      #   keeps them and the session in ~/.cache/enki-cli
+python3 tools/enki_cli.py groups           # the group slugs
+python3 tools/enki_cli.py push --dry-run   # every assignments/*/enki.toml, nothing changed
+python3 tools/enki_cli.py push             # create or update all of them
+python3 tools/enki_cli.py push assignments/my-strings   # or only some folders
+python3 tools/enki_cli.py push --sync      # also sync the Agora jobs' repositories from GitHub (slow)
+```
+
+On ENKI it only handles the content (title, summary, instructions, starter files, duration, compiler). A new
+assignment or exam is created as a draft with placeholder dates; an existing one keeps its dates, groups and status.
+Dates, groups and publication are set in ENKI.
+
+On Agora the job is created or updated (command, timeout, style check, full output) and its files are uploaded.
+With `--sync`, its repositories are also synced from GitHub with the pattern `<prefix>-<slug>-*` in ENKI's
+organization (it can take minutes; the repositories exist once the assignment is published). Schedules are set in
+Agora.
