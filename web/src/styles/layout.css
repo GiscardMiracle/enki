@@ -203,3 +203,50 @@ a.dash-row:hover { background: color-mix(in srgb, var(--gold) 6%, transparent); 
 .timeline li > :first-child { min-width: 0; }
 .timeline li > :last-child { white-space: nowrap; flex: none; }
 .timeline li::before { content: ""; position: absolute; left: -12px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--surface); }
+/* Counter after a student's menu entry; "live" when an exam can be taken now. */
+.nav-count { margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; text-align: center;
+  color: var(--lapis-2); background: var(--lapis-soft); }
+.nav-count.live { color: var(--ko); background: var(--ko-soft); text-transform: uppercase; letter-spacing: .06em; display: inline-flex; align-items: center; gap: 5px; }
+.nav-count.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+
+/* ---------- student pages ---------- */
+.stats-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .stats-3 { grid-template-columns: 1fr; } }
+/* Agenda rows: time, a bar in the colour of the kind, then what it is. */
+.ev-deadline { --ev: var(--ko); }
+.ev-exam { --ev: var(--lapis); }
+.ev-defense { --ev: var(--gold); }
+.ev-time { width: 74px; flex: none; display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+.ev-time b { font-size: 13.5px; }
+.ev-bar { width: 3px; align-self: stretch; border-radius: 3px; background: var(--ev); flex: none; }
+.plan { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; }
+.plan-side { position: sticky; top: 80px; }
+@media (max-width: 1000px) { .plan { grid-template-columns: 1fr; } .plan-side { position: static; order: -1; } }
+.cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.cal-dow { font-size: 10.5px; color: var(--mute); text-transform: uppercase; letter-spacing: .08em; padding: 4px 0 6px; }
+.cal-day { aspect-ratio: 1; border: 0; background: none; border-radius: 9px; display: grid; place-items: center; align-content: center; gap: 3px;
+  font-size: 13px; color: var(--ink-2); cursor: pointer; padding: 0; font-variant-numeric: tabular-nums; transition: background .15s; }
+.cal-day:hover { background: color-mix(in srgb, var(--gold) 8%, transparent); }
+.cal-day.out { opacity: .35; }
+.cal-day.today { color: var(--gold); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent); }
+.cal-day[aria-pressed="true"] { background: var(--gold-grad); color: var(--gold-ink); }
+.cal-dots { display: flex; gap: 3px; height: 5px; }
+.cal-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ev); }
+.cal-day[aria-pressed="true"] .cal-dots i { background: var(--gold-ink); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--ev); }
+/* The exam a student can take right now, on top of their home page. */
+.live-banner { display: flex; align-items: center; gap: 16px; padding: 18px 22px; margin-bottom: 24px; flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--ko) 45%, var(--line)); background: linear-gradient(90deg, var(--ko-soft), transparent 70%), var(--surface); }
+.live-banner .panel-icon { color: var(--ko); background: var(--ko-soft); border-color: color-mix(in srgb, var(--ko) 30%, transparent); width: 40px; height: 40px; }
+/* Guide */
+.guide-grid { display: grid; gap: 20px; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+.guide-toc { position: sticky; top: 80px; display: grid; gap: 2px; }
+.guide-toc a { padding: 7px 12px; border-radius: 8px; color: var(--ink-2); font-size: 13.5px; }
+.guide-toc a:hover { background: color-mix(in srgb, var(--gold) 6%, transparent); color: var(--ink); }
+@media (max-width: 900px) { .guide-grid { grid-template-columns: 1fr; } .guide-toc { display: none; } }
+.guide-section { scroll-margin-top: 80px; }
+.guide-section h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; margin-bottom: 12px; }

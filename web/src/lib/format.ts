@@ -48,3 +48,40 @@ export function slugify(text: string): string {
   return text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 }
+
+export function greeting(): string {
+  const h = new Date().getHours();
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** "14:30" in local time. */
+export const timeOf = (epochSeconds: number) => new Date(epochSeconds * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** "Today", "Tomorrow", "Yesterday" or "Monday 4 January". */
+export function dayLabel(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000), t = new Date();
+  const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime()) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days === -1) return "Yesterday";
+  return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
+}
+
+/** Local calendar day key, "2026-12-20". */
+export function dayKey(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** "Today", "Tomorrow" or "Tue 22 Dec": short enough for a column. */
+export function shortDay(epochSeconds: number): string {
+  const l = dayLabel(epochSeconds);
+  return ["Today", "Tomorrow", "Yesterday"].includes(l) ? l
+    : new Date(epochSeconds * 1000).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** Inside a sentence: "today", "tomorrow", "on Tuesday 22 December". */
+export function dayPhrase(epochSeconds: number): string {
+  const l = dayLabel(epochSeconds);
+  return ["Today", "Tomorrow", "Yesterday"].includes(l) ? l.toLowerCase() : `on ${l}`;
+}

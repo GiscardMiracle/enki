@@ -7,14 +7,15 @@ import { Alert, CopyLink, Empty, Spinner } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { fullDate } from "../../lib/format";
 import type { StudentAssignment } from "../../lib/types";
-import { RepoBadge } from "./Home";
-import { DefenseCard, TestResults, useMyDefenses } from "./Results";
+import { useStudent } from "../../lib/student";
+import { RepoBadge } from "./Assignments";
+import { DefenseCard, TestResults } from "./Results";
 
 export default function AssignmentView() {
   const { slug } = useParams();
   const [a, setA] = useState<StudentAssignment | null>(null);
   const [error, setError] = useState("");
-  const defenses = useMyDefenses();
+  const { defenses } = useStudent();
   useEffect(() => { api.get<StudentAssignment>(`/api/me/assignments/${slug}`).then(setA, (e) => setError(errorText(e))); }, [slug]);
 
   if (error) return <div className="page"><Alert tone="ko">{error}</Alert></div>;
@@ -35,7 +36,7 @@ export default function AssignmentView() {
 
   return (
     <div className="page">
-      <Link to="/" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}><Icon name="arrowLeft" /> Home</Link>
+      <Link to="/assignments" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}><Icon name="arrowLeft" /> Assignments</Link>
       <div className="page-head" style={{ marginTop: 10 }}>
         <div className="grow">
           <div className="row row-wrap" style={{ gap: 8, marginBottom: 10 }}><RepoBadge a={a} /><Countdown due={a.due_at} locked={!!a.locked_at} /></div>
@@ -68,7 +69,7 @@ export default function AssignmentView() {
               </div>
             )}
           </div>
-          {defenses.filter((d) => d.slug === a.slug).map((d) => <DefenseCard key={d.slug} d={d} />)}
+          {defenses?.filter((d) => d.slug === a.slug).map((d) => <DefenseCard key={d.slug} d={d} />)}
           <div className="card card-pad">
             <dl className="kv">
               {a.starts_at && <><dt>Opened</dt><dd>{fullDate(a.starts_at)}</dd></>}

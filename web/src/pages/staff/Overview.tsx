@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Countdown } from "../../components/Countdown";
 import { Icon, type IconName } from "../../components/Icon";
+import { Panel, Quiet } from "../../components/Panel";
 import { Alert, Avatar } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { ago, fullDate } from "../../lib/format";
+import { ago, fullDate, greeting } from "../../lib/format";
 
 interface Overview {
   students: number; staff: number; student_groups: number; staff_groups: number; published: number; pending: number; invited: number;
@@ -16,27 +17,6 @@ interface Overview {
   attention: { repo_errors: number; no_github: number; github_queue: number; pending: number; invited: number; drafts: number };
   activity: { at: number; verb: string; target: string; first_name: string | null; last_name: string | null }[];
 }
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-}
-
-function Panel({ icon, title, to, urgent, children }: { icon: IconName; title: string; to?: string; urgent?: boolean; children: ReactNode }) {
-  return (
-    <section className={`card panel ${urgent ? "dash-urgent" : ""}`}>
-      <header className="panel-head">
-        <span className="panel-icon"><Icon name={icon} size={15} /></span>
-        <h3>{title}</h3>
-        <div className="grow" />
-        {to && <Link to={to} className="small">See all <Icon name="chevronRight" size={12} /></Link>}
-      </header>
-      <div className="panel-body">{children}</div>
-    </section>
-  );
-}
-
-const Quiet = ({ children }: { children: ReactNode }) => <p className="mute small panel-quiet">{children}</p>;
 
 function scoreTone(status: string, score: string | null) {
   const m = score?.match(/^\s*([\d.]+)\s*\/\s*([\d.]+)/);

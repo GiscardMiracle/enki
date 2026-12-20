@@ -14,9 +14,15 @@ import Groups from "./pages/staff/Groups";
 import Integrations from "./pages/staff/Integrations";
 import Overview from "./pages/staff/Overview";
 import Users from "./pages/staff/Users";
+import MyAssignments from "./pages/student/Assignments";
 import AssignmentView from "./pages/student/AssignmentView";
+import MyDefenses from "./pages/student/Defenses";
 import ExamRoom from "./pages/student/ExamRoom";
+import MyExams from "./pages/student/Exams";
+import Guide from "./pages/student/Guide";
 import StudentHome from "./pages/student/Home";
+import Planning from "./pages/student/Planning";
+import ResultsPage from "./pages/student/ResultsPage";
 
 function NotFound() {
   return (
@@ -72,8 +78,14 @@ export default function App() {
         {staff && can("integrations.manage") && <Route path="integrations" element={<Integrations />} />}
         {staff && <Route path="exams" element={<Exams />} />}
         {staff && <Route path="exams/:id" element={<ExamBoard />} />}
+        {!staff && <Route path="planning" element={<Planning />} />}
+        {!staff && <Route path="assignments" element={<MyAssignments />} />}
         {!staff && <Route path="assignments/:slug" element={<AssignmentView />} />}
+        {!staff && <Route path="exams" element={<MyExams />} />}
         {!staff && <Route path="exams/:id" element={<ExamRoom />} />}
+        {!staff && <Route path="defenses" element={<MyDefenses />} />}
+        {!staff && <Route path="results" element={<ResultsPage />} />}
+        {!staff && <Route path="guide" element={<Guide />} />}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

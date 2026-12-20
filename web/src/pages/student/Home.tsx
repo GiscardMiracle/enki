@@ -1,110 +1,124 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Countdown } from "../../components/Countdown";
-import { Icon } from "../../components/Icon";
-import { Alert, Empty, Spinner } from "../../components/ui";
-import { api, errorText } from "../../lib/api";
+import { Icon, type IconName } from "../../components/Icon";
+import { Panel, Quiet, Stat } from "../../components/Panel";
+import { Alert, Spinner } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
-import { fullDate } from "../../lib/format";
-import type { StudentAssignment } from "../../lib/types";
-import { DefenseCard, useMyDefenses } from "./Results";
+import { ago, dayLabel, dayPhrase, greeting, span, timeOf } from "../../lib/format";
+import { examState, isOpen, nowSec, planEvents, useStudent } from "../../lib/student";
+import { RepoBadge, ScoreBadge } from "./Assignments";
+import { EventRow } from "./Planning";
 
-export function RepoBadge({ a }: { a: StudentAssignment }) {
-  const r = a.repo;
-  if (!r) return <span className="badge">repository coming</span>;
-  switch (r.state) {
-    case "invited": return <span className="badge badge-gold badge-dot">invitation waiting</span>;
-    case "active": return <span className="badge badge-ok badge-dot">ready</span>;
-    case "locked": return <span className="badge badge-lapis badge-dot">submitted · read-only</span>;
-    case "no-github": return <span className="badge badge-warn badge-dot">GitHub username missing</span>;
-    case "error": return <span className="badge badge-ko badge-dot">being fixed by staff</span>;
-    default: return <span className="badge">repository coming</span>;
-  }
-}
-
+/** The student's landing page: what is live, what comes next, what to do. Details live on their own pages. */
 export default function StudentHome() {
   const { me } = useAuth();
-  const [data, setData] = useState<{ assignments: StudentAssignment[]; github_login: string | null } | null>(null);
-  const [error, setError] = useState("");
-  const defenses = useMyDefenses();
-  const [exams, setExams] = useState<{ id: number; title: string; opens_at: number; closes_at: number; minutes: number; session: { submitted_at: number | null } | null }[]>([]);
-  useEffect(() => { api.get<typeof exams>("/api/me/exams").then(setExams, () => undefined); }, []);
-  useEffect(() => { api.get<typeof data>("/api/me/assignments").then(setData, (e) => setError(errorText(e))); }, []);
+  const data = useStudent();
+  const { assignments, exams, defenses, results, githubLogin, error } = data;
+  const now = nowSec();
 
-  const now = Date.now() / 1000;
-  const open = data?.assignments.filter((a) => a.due_at > now && !a.locked_at) ?? [];
-  const past = data?.assignments.filter((a) => a.due_at <= now || a.locked_at) ?? [];
-  const invites = open.filter((a) => a.repo?.state === "invited");
+  if (!assignments || !exams || !defenses || !results) {
+    return <div className="page"><div className="empty"><Spinner /></div></div>;
+  }
+
+  const open = assignments.filter((a) => isOpen(a, now));
+  const live = exams.filter((e) => ["running", "open"].includes(examState(e, now)));
+  const next = planEvents(data).filter((e) => (e.end ?? e.at) > now).slice(0, 5);
+  const nextDeadline = open[0];
+  const nextDefense = defenses.find((d) => d.starts_at + d.minutes * 60 > now);
+  const last = results[0];
+
+  const todo: [IconName, string, string][] = [
+    ...(!githubLogin ? [["github", "Send your GitHub username to the ENKI team: no repository can be created without it", "/guide#github"] as [IconName, string, string]] : []),
+    ...open.filter((a) => a.repo?.state === "invited").map((a) => ["mail", `Accept the repository invitation for ${a.title}`, `/assignments/${a.slug}`] as [IconName, string, string]),
+    ...open.filter((a) => a.due_at - now < 2 * 86400).map((a) => ["hourglass", `${a.title} is due in ${span(a.due_at - now)}: push your work`, `/assignments/${a.slug}`] as [IconName, string, string]),
+    ...defenses.filter((d) => d.starts_at > now && d.starts_at - now < 2 * 86400).map((d) => ["podium", `Defense for ${d.title} ${dayPhrase(d.starts_at)} at ${timeOf(d.starts_at)}`, "/defenses"] as [IconName, string, string]),
+  ];
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <div className="page-head">
         <div className="grow">
-          <div className="eyebrow">Your workspace</div>
-          <h1>Welcome, <span className="gold-text">{me?.user.first_name}</span></h1>
-          <p>Your assignments, defenses and results gather here.</p>
+          <div className="eyebrow">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
+          <h1>{greeting()}, <span className="gold-text">{me?.user.first_name}</span></h1>
+          <p>What is coming up, and what needs you today.</p>
         </div>
       </div>
       {error && <Alert tone="ko">{error}</Alert>}
-      {data && !data.github_login && (
-        <div style={{ marginBottom: 20 }}><Alert tone="gold" icon="github">No GitHub username is linked to your account, so no repository can be created for you. Send it to the ENKI team.</Alert></div>
-      )}
-      {invites.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <Alert tone="gold" icon="mail">
-            {invites.length === 1 ? "A repository invitation is" : `${invites.length} repository invitations are`} waiting on GitHub.
-            Accept {invites.length === 1 ? "it" : "them"} to start pushing.
-          </Alert>
-        </div>
-      )}
-      {/* Exams and defenses do not depend on assignments: show them even when there is none. */}
-      {!data ? <div className="empty"><Spinner /></div> : !data.assignments.length && !exams.length && !defenses.length ? (
-        <div className="card"><Empty title="No assignment yet">When an assignment is given to your promotion, it appears here with its deadline and your repository.</Empty></div>
-      ) : (
-        <div className="stack" style={{ gap: 32 }}>
-          {exams.length > 0 && (
-            <section>
-              <h2 style={{ fontSize: 18, marginBottom: 14 }}>Live exams</h2>
-              <div className="a-grid">{exams.map((e) => (
-                <Link key={e.id} to={`/exams/${e.id}`} className="card a-card framed">
-                  <div className="row"><span className="badge badge-lapis">{e.minutes} min</span><div className="grow" />
-                    {e.session?.submitted_at ? <span className="badge badge-ok">submitted</span> : e.session ? <span className="badge badge-warn badge-dot">in progress</span> : null}</div>
-                  <h3>{e.title}</h3>
-                  <span className="mute small">{fullDate(e.opens_at)} → {fullDate(e.closes_at)}</span>
-                </Link>
-              ))}</div>
-            </section>
-          )}
-          {defenses.length > 0 && (
-            <section>
-              <h2 style={{ fontSize: 18, marginBottom: 14 }}>Defenses</h2>
-              <div className="a-grid">{defenses.map((d) => <DefenseCard key={d.slug} d={d} />)}</div>
-            </section>
-          )}
-          {open.length > 0 && <Cards title="In progress" items={open} />}
-          {past.length > 0 && <Cards title="Closed" items={past} />}
-        </div>
-      )}
-    </div>
-  );
-}
 
-function Cards({ title, items }: { title: string; items: StudentAssignment[] }) {
-  return (
-    <section>
-      <h2 style={{ fontSize: 18, marginBottom: 14 }}>{title}</h2>
-      <div className="a-grid">
-        {items.map((a) => (
-          <Link key={a.id} to={`/assignments/${a.slug}`} className="card a-card framed">
-            <div className="row"><RepoBadge a={a} /><div className="grow" /><Countdown due={a.due_at} locked={!!a.locked_at} /></div>
-            <div>
-              <h3>{a.title}</h3>
-              {a.summary && <p className="mute small" style={{ marginTop: 6 }}>{a.summary}</p>}
+      {live.map((e) => {
+        const running = examState(e, now) === "running";
+        return (
+          <div key={e.id} className="card live-banner">
+            <span className="panel-icon"><Icon name="hourglass" size={20} /></span>
+            <div className="grow">
+              <b>{running ? "Your exam is running" : "An exam is open"} · {e.title}</b>
+              <div className="mute small">{running ? `${span(e.session!.ends_at - now)} left` : `${e.minutes} min once started · closes ${dayPhrase(e.closes_at)} at ${timeOf(e.closes_at)}`}</div>
             </div>
-            <div className="row small mute"><Icon name="hourglass" size={14} /> {fullDate(a.due_at)}</div>
-          </Link>
-        ))}
+            <Link to={`/exams/${e.id}`} className="btn btn-gold"><Icon name={running ? "play" : "arrowRight"} /> {running ? "Resume" : "Enter the room"}</Link>
+          </div>
+        );
+      })}
+
+      <div className="stats">
+        <Stat icon="scroll" label="In progress" value={open.length} to="/assignments"
+          hint={open.length ? `assignment${open.length === 1 ? "" : "s"} to push` : "nothing to hand in"} />
+        <Stat icon="hourglass" label="Next deadline" value={nextDeadline ? span(nextDeadline.due_at - now) : "–"} to={nextDeadline ? `/assignments/${nextDeadline.slug}` : "/planning"}
+          hint={nextDeadline ? nextDeadline.title : "no deadline ahead"} />
+        <Stat icon="chart" label="Latest score" value={last ? last.score ?? last.status : "–"} to="/results"
+          hint={last ? `${last.title} · ${ago(last.finished_at)}` : "no test run yet"} />
+        <Stat icon="podium" label="Next defense" value={nextDefense ? timeOf(nextDefense.starts_at) : "–"} to="/defenses"
+          hint={nextDefense ? `${dayLabel(nextDefense.starts_at)} · ${nextDefense.title}` : "none scheduled"} />
       </div>
-    </section>
+
+      <div className="dash">
+        <div className="dash-col">
+          <Panel icon="calendar" title="Coming up" to="/planning">
+            {!next.length ? <Quiet>Nothing planned yet.</Quiet> : next.map((e) => <EventRow key={e.key} e={e} showDay />)}
+          </Panel>
+          <Panel icon="scroll" title="Assignments in progress" to="/assignments">
+            {!open.length ? <Quiet>No assignment to hand in right now.</Quiet> : open.map((a) => {
+              const r = results.find((x) => x.kind === "assignment" && x.ref === a.slug);
+              return (
+                <Link key={a.id} to={`/assignments/${a.slug}`} className="dash-row">
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <b>{a.title}</b>
+                    <div className="row" style={{ gap: 6, marginTop: 6 }}><RepoBadge a={a} />{r && <ScoreBadge r={r} />}</div>
+                  </div>
+                  <Countdown due={a.due_at} locked={!!a.locked_at} />
+                </Link>
+              );
+            })}
+          </Panel>
+        </div>
+        <div className="dash-col">
+          <Panel icon="alert" title="To do" urgent={todo.length > 0}>
+            {!todo.length ? <Quiet><Icon name="check" size={14} /> Nothing urgent.</Quiet> : todo.map(([icon, text, to]) => (
+              <Link key={text} to={to} className="dash-row">
+                <span className="panel-icon small-icon"><Icon name={icon} size={14} /></span>
+                <span className="grow small">{text}</span>
+                <Icon name="chevronRight" size={14} />
+              </Link>
+            ))}
+          </Panel>
+          <Panel icon="chart" title="Latest results" to="/results">
+            {!results.length ? <Quiet>Test runs appear here once the ENKI team shares them.</Quiet> : results.slice(0, 4).map((r) => (
+              <Link key={`${r.kind}${r.ref}`} to={r.kind === "exam" ? `/exams/${r.ref}` : `/assignments/${r.ref}`} className="dash-row">
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <b>{r.title}</b>
+                  <div className="mute small">{r.kind === "exam" ? "Exam" : "Assignment"} · {ago(r.finished_at)}</div>
+                </div>
+                <ScoreBadge r={r} />
+              </Link>
+            ))}
+          </Panel>
+          <Panel icon="book" title="New here?">
+            <Link to="/guide" className="dash-row">
+              <span className="grow small">How repositories, tests, exams and defenses work on ENKI.</span>
+              <Icon name="chevronRight" size={14} />
+            </Link>
+          </Panel>
+        </div>
+      </div>
+    </div>
   );
 }

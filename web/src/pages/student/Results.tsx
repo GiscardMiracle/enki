@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icon";
 import { Modal, Spinner } from "../../components/ui";
 import { api, errorText } from "../../lib/api";
@@ -88,10 +89,10 @@ export function DefenseCard({ d }: { d: MyDefense }) {
   const r = d.result;
   return (
     <div className="card card-pad framed stack">
-      <div className="row"><span className="label grow">Defense · {d.title}</span>
+      <div className="row"><Link to={`/assignments/${d.slug}`} className="label grow" style={{ color: "inherit" }}>Defense · {d.title}</Link>
         {r ? <span className="badge badge-gold badge-dot">results out</span> : <span className="badge badge-lapis badge-dot">{d.starts_at * 1000 > Date.now() ? "upcoming" : "done"}</span>}</div>
       <div className="row"><Icon name="hourglass" size={16} /><span>{fullDate(d.starts_at)} · {d.minutes} min</span></div>
-      {d.location && <div className="row"><Icon name="home" size={16} /><span>{d.location}</span></div>}
+      {d.location && <div className="row"><Icon name="pin" size={16} /><span>{d.location}</span></div>}
       {r && (r.status === "absent" ? <span className="badge badge-ko">marked absent</span> : (
         <div className="stack-s">
           <div className="row"><ScoreRing value={r.max ? r.total / r.max : null} label={`${r.total}/${r.max}`} /><b style={{ fontSize: 15 }}>Your grade</b></div>
@@ -103,10 +104,4 @@ export function DefenseCard({ d }: { d: MyDefense }) {
       ))}
     </div>
   );
-}
-
-export function useMyDefenses() {
-  const [d, setD] = useState<MyDefense[]>([]);
-  useEffect(() => { api.get<MyDefense[]>("/api/me/defenses").then(setD, () => undefined); }, []);
-  return d;
 }

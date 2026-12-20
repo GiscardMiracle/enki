@@ -172,3 +172,27 @@ export interface TestResult {
   has_log: boolean;
   finished_at: number;
 }
+
+export interface MyExam {
+  id: number;
+  slug: string;
+  title: string;
+  opens_at: number;
+  closes_at: number;
+  minutes: number;
+  session: { started_at: number; ends_at: number; submitted_at: number | null } | null;
+}
+
+/** Latest test run of one assignment (ref = slug) or exam (ref = id). */
+export interface MyResult {
+  kind: "assignment" | "exam";
+  ref: string;
+  title: string;
+  id: number;
+  job: string;
+  status: TestResult["status"];
+  score: string | null;
+  style: TestResult["style"];
+  finished_at: number;
+  runs: number;
+}

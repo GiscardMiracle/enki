@@ -174,7 +174,7 @@ export default function ExamRoom() {
     const open = now >= exam.opens_at && now < exam.closes_at;
     return (
       <div className="page" style={{ maxWidth: 720 }}>
-        <Link to="/" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}><Icon name="arrowLeft" /> Home</Link>
+        <Link to="/exams" className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}><Icon name="arrowLeft" /> Live exams</Link>
         <div className="card card-pad framed stack" style={{ marginTop: 20, textAlign: "center", justifyItems: "center" }}>
           <div className="eyebrow">Live exam</div>
           <h1 className="display" style={{ fontSize: 28 }}>{exam.title}</h1>
@@ -197,7 +197,7 @@ export default function ExamRoom() {
           <Icon name="check" size={40} />
           <h1 className="display" style={{ fontSize: 26 }}>Submitted</h1>
           <p className="mute">{exam.title} · {fullDate(exam.session.submitted_at)}</p>
-          <Link to="/" className="btn">Back home</Link>
+          <Link to="/exams" className="btn">Back to exams</Link>
         </div>
         <div className="card card-pad framed stack" style={{ marginTop: 20 }}>
           <span className="label">Test results</span>

@@ -5,9 +5,10 @@ import { fullName } from "../lib/format";
 import { useTheme, type ThemeChoice } from "../lib/theme";
 import { Icon, type IconName } from "./Icon";
 import { Circuit } from "./Ornaments";
+import { examState, isOpen, nowSec, StudentProvider, useStudent } from "../lib/student";
 import { Avatar, useScrolled } from "./ui";
 
-interface Item { to: string; label: string; icon: IconName; permission?: string }
+interface Item { to: string; label: string; icon: IconName; permission?: string; count?: "open" | "exams" | "defenses" }
 
 const STAFF: { title: string; items: Item[] }[] = [
   {
@@ -29,8 +30,42 @@ const STAFF: { title: string; items: Item[] }[] = [
 ];
 
 const STUDENT: { title: string; items: Item[] }[] = [
-  { title: "Workspace", items: [{ to: "/", label: "Home", icon: "home" }] },
+  {
+    title: "Workspace",
+    items: [
+      { to: "/", label: "Home", icon: "home" },
+      { to: "/planning", label: "Planning", icon: "calendar" },
+    ],
+  },
+  {
+    title: "Work",
+    items: [
+      { to: "/assignments", label: "Assignments", icon: "scroll", count: "open" },
+      { to: "/exams", label: "Live exams", icon: "hourglass", count: "exams" },
+      { to: "/defenses", label: "Defenses", icon: "podium", count: "defenses" },
+    ],
+  },
+  {
+    title: "Progress",
+    items: [{ to: "/results", label: "Results", icon: "chart" }],
+  },
+  { title: "Help", items: [{ to: "/guide", label: "Guide", icon: "book" }] },
 ];
+
+/** Small marker after a student's menu entry: assignments in progress, an exam to take now, defenses to come. */
+function NavCount({ kind }: { kind: NonNullable<Item["count"]> }) {
+  const { assignments, exams, defenses } = useStudent();
+  const now = nowSec();
+  if (kind === "exams") {
+    const states = (exams ?? []).map((e) => examState(e, now));
+    if (states.some((s) => s === "running" || s === "open")) return <span className="nav-count live">live</span>;
+    const soon = states.filter((s) => s === "upcoming").length;
+    return soon ? <span className="nav-count">{soon}</span> : null;
+  }
+  const n = kind === "open" ? (assignments ?? []).filter((a) => isOpen(a, now)).length
+    : (defenses ?? []).filter((d) => d.starts_at + d.minutes * 60 > now).length;
+  return n ? <span className="nav-count">{n}</span> : null;
+}
 
 const ROLE_LABEL = { owner: "Owner", staff: "Staff", student: "Student", pending: "Pending" } as const;
 
@@ -67,9 +102,10 @@ export default function Shell() {
   const scrolled = useScrolled();
   useEffect(() => setOpen(false), [loc.pathname]);
   if (!me) return null;
-  const sections = me.role === "student" ? STUDENT : STAFF;
+  const student = me.role === "student";
+  const sections = student ? STUDENT : STAFF;
 
-  return (
+  const shell = (
     <div className={`shell ${open ? "nav-open" : ""}`}>
       <div className="scrim" onClick={() => setOpen(false)} />
       <aside className="sidebar">
@@ -85,6 +121,7 @@ export default function Shell() {
                 {items.map((i) => (
                   <NavLink key={i.to} to={i.to} end={i.to === "/"}>
                     <Icon name={i.icon} /> {i.label}
+                    {i.count && <NavCount kind={i.count} />}
                   </NavLink>
                 ))}
               </div>
@@ -118,4 +155,5 @@ export default function Shell() {
       </div>
     </div>
   );
+  return student ? <StudentProvider>{shell}</StudentProvider> : shell;
 }

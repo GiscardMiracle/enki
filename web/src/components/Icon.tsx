@@ -38,6 +38,12 @@ const PATHS: Record<string, string> = {
   play: "M7 4v16l13-8z",
   terminal: "M4 17l6-5-6-5M12 19h8",
   sparkle: "M12 3v4M12 17v4M3 12h4M17 12h4M12 8l1.5 2.5L16 12l-2.5 1.5L12 16l-1.5-2.5L8 12l2.5-1.5z",
+  calendar: "M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M3 10h18M8 3v4M16 3v4",
+  chart: "M3 3v18h18M8 17v-5M13 17V8M18 17v-9",
+  book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
+  podium: "M2 4h20M4 4v11h16V4M12 15v4M8 22l4-3 4 3",
+  pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
+  chevronLeft: "M15 18l-6-6 6-6",
 };
 
 export type IconName = keyof typeof PATHS;
