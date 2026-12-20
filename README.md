@@ -14,6 +14,7 @@ tests run on <a href="#agora-results">Agora</a>, results and defense feedback co
 | Groups (student promotions, staff groups with permissions and scope), RBAC | ✅ done |
 | Owner account, "no group yet" screen, light/dark themes | ✅ done |
 | Staff dashboard: deadlines, items needing attention, latest test runs, defenses, exams, activity | ✅ done |
+| Student space: home, planning, assignments, live exams, defenses, results, guide | ✅ done |
 | GitHub App: sign-in with GitHub, one secret team + one repo per student per assignment | ✅ done |
 | Assignments (Markdown instructions, opening date, deadline, automatic read-only lock) | ✅ done |
 | Defenses: rubric, slots, grading, feedback published on demand | ✅ done |
@@ -135,6 +136,20 @@ Updating: run `deploy/push.sh` again, then `sudo bash deploy/install.sh` on the 
 Ancient tech: hammered gold on lapis night (dark), lapis ink on clay tablet (light).
 Cinzel for display, Inter for text, JetBrains Mono for code. No green anywhere: success is lapis blue,
 partial is amber, failure is carnelian. Tokens live in [`web/src/styles/tokens.css`](web/src/styles/tokens.css).
+
+## Student space
+
+Students get their own menu, with a counter next to the entries that need them:
+
+- **Home**: the exam open right now (if any), next deadline, latest score, next defense, what is coming up, a to-do
+  list (invitation to accept, deadline within 48 h, defense within 48 h, missing GitHub username) and the latest results.
+- **Planning**: deadlines, exam windows and defense slots grouped by day (upcoming or past), with a month calendar.
+- **Assignments**: in progress and closed, each with its repository state, countdown and latest score.
+- **Live exams**: open now, upcoming, past (with the score once tested).
+- **Defenses**: upcoming and past slots, grades and feedback once published.
+- **Results**: the latest test run of every assignment and exam (score, coding style, number of runs) and the defense
+  grades (`GET /api/me/results`).
+- **Guide**: SSH key, invitations, pushing, test results, exam rules, defenses.
 
 ## Assignments and GitHub
 
