@@ -94,6 +94,29 @@ def _rows(c: db.Conn, where: str, *args) -> list[dict]:
     return out
 
 
+@router.get("/api/me/results")
+def my_latest(v: Viewer = Depends(auth.require_student)):
+    """The latest run of every published assignment and exam the student has results for, newest first."""
+    latest = "t.id=(SELECT id FROM test_results WHERE {col}=t.{col} ORDER BY finished_at DESC, id DESC LIMIT 1)"
+    cols = "t.id, t.job, t.status, t.score, t.style, t.finished_at, (SELECT COUNT(*) FROM test_results WHERE {col}=t.{col}) AS runs"
+    with db.read() as c:
+        rows = db.rows(
+            c,
+            f"SELECT 'assignment' AS kind, a.slug AS ref, a.title, {cols.format(col='repo_id')} FROM test_results t "
+            f"JOIN repos r ON r.id=t.repo_id JOIN assignments a ON a.id=r.assignment_id "
+            f"WHERE r.user_id=? AND a.status='published' AND {latest.format(col='repo_id')} "
+            f"UNION ALL "
+            f"SELECT 'exam', CAST(e.id AS TEXT), e.title, {cols.format(col='session_id')} FROM test_results t "
+            f"JOIN exam_sessions s ON s.id=t.session_id JOIN exams e ON e.id=s.exam_id "
+            f"WHERE s.user_id=? AND e.status='published' AND {latest.format(col='session_id')} "
+            f"ORDER BY finished_at DESC",
+            v.id, v.id,
+        )
+    for r in rows:
+        r["style"] = json.loads(r["style"]) if r["style"] else None
+    return rows
+
+
 @router.get("/api/me/assignments/{slug}/results")
 def my_results(slug: str, v: Viewer = Depends(auth.require_student)):
     with db.read() as c:

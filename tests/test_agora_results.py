@@ -64,3 +64,14 @@ def test_unknown_repo(client, setup):
                                  "git@github.com:o/AI-ENKI-a-b.c.git"])
 def test_repo_name(ref):
     assert results.repo_name(ref) == "AI-ENKI-a-b.c"
+
+
+def test_latest_run_per_assignment(client, setup):
+    _post(client, PAYLOAD)
+    _post(client, {**PAYLOAD, "build_id": 8, "score": "119/119", "status": "success", "finished_at": 5})
+    client.post("/api/auth/logout")
+    activate(client, setup["link"])
+    rows = client.get("/api/me/results").json()
+    assert len(rows) == 1
+    assert rows[0]["kind"] == "assignment" and rows[0]["ref"] == "my-printf" and rows[0]["title"] == "my_printf"
+    assert rows[0]["score"] == "119/119" and rows[0]["runs"] == 2 and rows[0]["style"] == {"major": 1, "minor": 2, "info": 0}
